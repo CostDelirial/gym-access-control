@@ -39,6 +39,24 @@ class PartnerController {
     }
  }
 
+ async updatePartner(req: Request<{id: string}>, res: Response, next: NextFunction):Promise<void>{
+    try{
+        const id = req.params.id
+        if(!id || !id.trim()){
+            throw new AppError("Id del socio no proporcionado",400)
+        }
+        const data = updatePartnerSchema.parse(req.body)
+        const updatePertner = await partnerService.updatePartner(id, data)
+        res.status(200).json({
+            success: true,
+            message: "El socio se actualizo correctamente",
+            data: updatePertner
+        })
+    }catch(error){
+        next(error)
+    }
+ }
+
  
 }
 

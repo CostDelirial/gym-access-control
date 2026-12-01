@@ -10,6 +10,7 @@ router.use(authenticate)
 router.get("/", authorize("admin"), partnerController.getPartners.bind(partnerController))
 //router.get("/:id", authorize("admin"), partnerController.getPartnerByuId.bind(partnerController))
 router.post("/", authorize("admin"),partnerController.createPartner.bind(partnerController))
+router.patch("/:id", authorize("admin"), partnerController.updatePartner.bind(partnerController))
 
 
 export default router

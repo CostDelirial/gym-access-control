@@ -13,6 +13,7 @@ export interface ICreatePartner {
 }
 
 export interface IUpdatePartner {
+    id: string
     name?: string
     lastName?: string
     phone?: string
