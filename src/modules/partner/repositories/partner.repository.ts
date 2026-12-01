@@ -1,6 +1,7 @@
 import { PartnerModel } from "../models/partner.model"
 import { IPartner, IPartnerFilters } from "../interfaces/partner.interface"
 import { CreatePartnerInput,UpdatePartnerInput } from "../validators/parter.validator"
+import { escapeRegex } from "../../../shared/utils/escape-regex"
 
 class PartnerRepository {
     async create(data: CreatePartnerInput): Promise<IPartner>{
@@ -17,11 +18,12 @@ class PartnerRepository {
         }
 
         if(search){
+            const pattern = escapeRegex(search)
             query.$or = [
-                { name: {$regex: search, $options: "i" }},
-                { lasName: {$regex: search, $options: "i" }},
-                { phone: {$regex: search, $options: "i" }},
-                { email: {$regex: search, $options: "i" }}
+                { name: {$regex: pattern, $options: "i" }},
+                { lastName: {$regex: pattern, $options: "i" }},
+                { phone: {$regex: pattern, $options: "i" }},
+                { email: {$regex: pattern, $options: "i" }}
             ]
         }
 

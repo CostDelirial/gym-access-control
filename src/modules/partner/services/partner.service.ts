@@ -32,23 +32,16 @@ class PartnerService {
     }
     /////////////////////////////////////////////////////////
     async getPartnerById(id: string){
-        try{
-            if(!mongoose.isValidObjectId(id)) {
+        if(!mongoose.isValidObjectId(id)) {
             throw new AppError("Id del socio incorrecto", 400)
         }
-        const partner = await partnerRepository.deleteById(id)
+        // Solo lectura: antes llamaba a deleteById y borraba al socio
+        const partner = await partnerRepository.findById(id)
 
         if(!partner){
             throw new AppError("no se encontro al socio", 404)
         }
         return partner
-        }catch(error){
-            if(typeof error === "object" && error !== null && "code" in error && error.code === 11000){
-                    throw new AppError("El socio no existe",404)
-                }
-                throw error
-        }
-        
     }
     /////////////////////////////////////////////////////////
     async updatePartner (id: string, data: UpdatePartnerInput) {
@@ -66,7 +59,7 @@ class PartnerService {
             const email = data.email.trim().toLocaleLowerCase()
 
             const existingParner = await partnerRepository.findByEmail(email)
-            if(existingParner && existingParner.zkUserId?.toString() !== id) {
+            if(existingParner && existingParner._id.toString() !== id) {
                 throw new AppError("El correo ya esta registrado",409)
             }
 

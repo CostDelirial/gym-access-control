@@ -1,8 +1,13 @@
-export type FingerprintStatus = 
-| "not_enrolled"
-| "pending"
-| "enrolled"
-| "failed"
+import type { Types } from "mongoose"
+
+export const FINGERPRINT_STATUSES = [
+    "not_enrolled",
+    "pending",
+    "enrolled",
+    "failed",
+] as const
+
+export type FingerprintStatus = (typeof FINGERPRINT_STATUSES)[number]
 
 export interface ICreatePartner {
     name: string
@@ -30,12 +35,13 @@ export interface IPartnerFilters {
 }
 
 export interface IPartner {
+    _id: Types.ObjectId
     zkUserId: number | null
     name: string
     lastName: string
     phone?: string
     email?: string | null
-    photoUrl?: string | null 
+    photoUrl?: string | null
     fingerprintStatus: FingerprintStatus
     active: boolean
 }

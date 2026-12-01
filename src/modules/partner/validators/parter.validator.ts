@@ -4,14 +4,14 @@ import { z } from "zod"
 export const createdPartnerSchema = z.object({
     name: z.string().trim().min(3,"El nombnre debe tener al menos 3 caracteres ").max(80,"El nombre no puede superar 80 caracteres"),
     lastName: z.string().trim().min(3, "lso apellidos debn tener al menos 3 caracteres").max(100, "Los apellidos no deben superar lso 100 caracteres"),
-    phone: z.string().trim().min(10,"Solo puede tener 10 digitos").max(10,"Solo puede tener 10 digitos"),
+    phone: z.string().trim().regex(/^\d{10}$/, "El telefono debe tener exactamente 10 digitos"),
     email: z.string().trim().email("Correo electronico invalida").max(254).optional()
 }).strict()
 
 export const updatePartnerSchema = z.object({
     name: z.string().trim().min(3,"El nombnre debe tener al menos 3 caracteres ").max(80,"El nombre no puede superar 80 caracteres").optional(),
     lastName: z.string().trim().min(3, "lso apellidos debn tener al menos 3 caracteres").max(100, "Los apellidos no deben superar los 100 caracteres").optional(),
-    phone: z.string().trim().min(10,"Solo puede tener 10 digitos").max(10,"Solo puede tener 10 digitos").optional(),
+    phone: z.string().trim().regex(/^\d{10}$/, "El telefono debe tener exactamente 10 digitos").optional(),
     email: z.string().trim().email("Correo electronico invalida").max(254).optional(),
     photoUrl: z.string().trim().max(500).nullable().optional(), 
 
