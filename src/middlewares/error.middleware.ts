@@ -15,7 +15,7 @@ export const errorMiddleware = ( error: unknown, req: Request, res: Response, ne
 
     if(error instanceof AppError) {
         statusCode = error.statusCode
-        message: error.message
+        message = error.message
     } else if (error instanceof ZodError){
         statusCode = 400
         message = "error de validación"
