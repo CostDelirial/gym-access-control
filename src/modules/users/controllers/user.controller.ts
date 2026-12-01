@@ -53,7 +53,7 @@ class UserController {
         }
     }
     //////////////////////////////////////////////////////////////////////////
-    getUsers = async (req: Request, res: Response, next: NextFunction) => {
+    getUsers = async (_req: Request, res: Response, next: NextFunction) => {
         try {
             const users = await userService.getUsers()
             res.status(200).json({
