@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express"
 import { userService } from "../services/user.service"
 
-import { createUserSchema, updateUserSchema, userIdSchema} from "../validators/user.validator"
+import { createUserSchema, updateMyProfileSchema, updateUserSchema, userIdSchema} from "../validators/user.validator"
 import { AuthenticatedRequest } from "../../auth/interfaces/auth-request.ineterface"
 class UserController {
 
@@ -22,9 +22,11 @@ class UserController {
     async updateMyProfile(req: Request, res: Response, next: NextFunction):Promise<void> {
         try {
             const authenticatedReq = req as AuthenticatedRequest
+            // El esquema es .strict(): rechaza role/status y cualquier campo no permitido
+            const data = updateMyProfileSchema.parse(req.body)
             const user = await userService.updateMyProfile(
                 authenticatedReq.user!.id,
-                req.body
+                data
             )
             res.status(200).json({
                 success: true,
@@ -44,7 +46,7 @@ class UserController {
             res.status(201).json({
                 success: true,
                 message: "User creado",
-                dta: user
+                data: user
             });
 
 

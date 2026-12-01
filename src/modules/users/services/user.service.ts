@@ -17,11 +17,18 @@ async getMyProfile(userId: string) {
 }
 /////////////////////////////////////////////////////////////////
 async updateMyProfile (userId: string, data:{ name?: string, email?: string, password?: string}){
-    return this.updateUser(userId, data)
+    // Lista blanca explícita: un usuario nunca puede cambiar su propio role ni status,
+    // aunque el controlador deje pasar campos de más.
+    const allowed: Partial<Pick<IUser, "name" | "email" | "password">> = {}
+    if(data.name !== undefined) allowed.name = data.name
+    if(data.email !== undefined) allowed.email = data.email
+    if(data.password !== undefined) allowed.password = data.password
+
+    return this.updateUser(userId, allowed)
 }
 ////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////
-    async createUser(data: Pick<IUser,"name" | "email" | "password">){
+    async createUser(data: Pick<IUser,"name" | "email" | "password"> & Partial<Pick<IUser,"role" | "status">>){
         const email = data.email.toLowerCase()
 
         const existingUser = await userRepository.findByEmail(email)
@@ -33,7 +40,9 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
         const newUser = await userRepository.create({
             name: data.name,
             email,
-            password: hashedPassword
+            password: hashedPassword,
+            ...(data.role !== undefined && { role: data.role }),
+            ...(data.status !== undefined && { status: data.status })
         })
         return this.toSafeUser(newUser.toObject())
     }
