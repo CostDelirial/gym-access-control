@@ -12,7 +12,7 @@ class PartnerService {
             if(email){
                 const existingPartner = await partnerRepository.findByEmail(email)
                 if(existingPartner){
-                    throw new AppError("El correo ya feu registrado",409)
+                    throw new AppError("El correo ya fue registrado",409)
                 }
 
             }
