@@ -1,3 +1,4 @@
+import { UserRole } from "../../users/interfaces/user.interface"
 
 export interface RegisterInput {
     name: string
@@ -15,7 +16,7 @@ export interface AuthenticatedUser {
     id: string
     name: string
     email: string
-    role: "user" | "admin"
+    role: UserRole
 }
 
 export interface AuthResponse {

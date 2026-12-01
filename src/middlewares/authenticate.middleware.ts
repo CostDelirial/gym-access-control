@@ -3,7 +3,7 @@ import jwt, { JwtPayload } from "jsonwebtoken"
 
 import { env } from "../config/env"
 import { AuthenticatedRequest } from "../modules/auth/interfaces/auth-request.ineterface"
-import { UserRole } from "../modules/users/interfaces/user.interface"
+import { UserRole, isUserRole } from "../modules/users/interfaces/user.interface"
 
 
 interface AccessTokenPayload extends JwtPayload {
@@ -33,7 +33,7 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
 
         const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as AccessTokenPayload
 
-        if( typeof decoded.sub !== "string" || !["user","admin"].includes(decoded.role)) {
+        if( typeof decoded.sub !== "string" || !isUserRole(decoded.role)) {
             res.status(401).json({
                 success: false,
                 message: "Se requiere autenticacion por token"

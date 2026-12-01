@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { USER_ROLES } from "../interfaces/user.interface"
 
 export const updateMyProfileSchema = z.object({
     name: z.string().trim().min(2).max(80).optional(),
@@ -13,15 +14,15 @@ export const createUserSchema = z.object({
     email: z.string().trim().email().max(254),
     password: z.string().min(8).max(72).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/, "La contraseña debe contener al menos una letra mayúscula, una letra minúscula, un número y un carácter especial"),
     status: z.boolean().optional(),
-    role: z.enum(["employee", "admin", "user"]).optional()
-})
+    role: z.enum(USER_ROLES).optional()
+}).strict()
 
 export const updateUserSchema = z.object({
     name: z.string().trim().min(3).max(50).optional(),
     email: z.string().trim().email().max(254).optional(),
     password: z.string().min(8).max(72).optional(),
     status: z.boolean().optional(),
-    role: z.enum(["employee", "admin", "user"]).optional()
+    role: z.enum(USER_ROLES).optional()
 }).strict().refine(
     (data) => Object.keys(data).length > 0,
     {

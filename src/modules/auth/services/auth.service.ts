@@ -33,7 +33,7 @@ class AuthService {
             id: createdUser._id.toString(),
             name: createdUser.name,
             email: createdUser.email,
-            role: createdUser.role === "admin" ? "admin" : "user",
+            role: createdUser.role,
         }
         return buildAuthResponse(user)
     }
@@ -56,7 +56,7 @@ class AuthService {
         id: user._id.toString(),
         name: user.name,
         email: user.email,
-        role: user.role === "admin" ? "admin" : "user"
+        role: user.role
     }
 
     return buildAuthResponse(authenticatedUser)
