@@ -23,7 +23,7 @@ export interface IUpdatePartner {
 export interface IPartnerFilters {
     search?: string
     active?: boolean
-    membershipStatus: "active" | "expired" |"none"
+    //membershipStatus?:  "active" | "expired" |"none"
     page?: number
     limit?: number
 }
