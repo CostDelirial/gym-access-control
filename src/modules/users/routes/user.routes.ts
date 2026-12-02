@@ -15,7 +15,7 @@ router.patch("/me",(req,res,next)=> userController.updateMyProfile(req,res,next)
 //////////////////////////////////////////////////////////////////
 router.get("/", authorize("admin"), (req,res,next) => userController.getUsers(req,res,next))
 router.get("/:id",authorize("admin"), (req,res,next) => userController.getUserById(req,res,next))
-router.post("/",authorize("admin"), (req,res,next) => userController.createUser(req,res,next))
+router.post("/",authenticate,authorize("admin"), (req,res,next) => userController.createUser(req,res,next))
 router.patch("/:id",authorize("admin"), (req,res,next) => userController.updateUser(req,res,next))
 
 export default router

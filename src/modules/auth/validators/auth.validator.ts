@@ -6,7 +6,10 @@ export const registerSchema = z.object({
     
     email: z.string().trim().max(200),
 
-    password: z.string().min(8).max(72)
+    password: z.string().min(8).max(72),
+
+    role: z.enum(["employee","user", "admin"]).optional()
+    
 }).strict()
 
 export const loginSchema = z.object({
