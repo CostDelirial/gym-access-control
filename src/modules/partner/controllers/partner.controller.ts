@@ -57,7 +57,39 @@ class PartnerController {
     }
  }
 
+ async activePartner(req: Request<{id: string}>, res: Response, next: NextFunction):Promise<void>{
+    try{
+        const id = req.params.id
+        if(!id || !id.trim()){
+            throw new AppError("Id del socio no proporcionado",400)
+        }
+        const partner = await partnerService.activatePartner(id)
+
+        res.status(200).json({
+            success: true,
+            message: "El socio fue reactivado correctamente",
+            data: partner
+        })
+    }catch(error){
+        next(error)
+    }
+ }
+ async desactivePartner(req: Request<{id: string}>, res: Response, next: NextFunction):Promise<void>{
+    try{
+        const id = req.params.id
+        if(!id || !id.trim()){
+            throw new AppError("Id del socio no proporcionado",400)
+        }
+        const partner = await partnerService.desactivePartner(id)   
+        res.status(200).json({
+            success: true,
+            message: "El socio fue desactivado correctamente",
+            data: partner
+        })
+    }catch(error){
+        next(error)
+    }    
  
 }
-
+}
 export const partnerController = new PartnerController()

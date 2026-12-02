@@ -91,6 +91,29 @@ class PartnerService {
         }
         return deletePartner
     }
+    ////////////////////////////////////////////////////////
+    async desactivePartner(id: string){
+        if(!mongoose.isValidObjectId(id)){
+            throw new AppError("Id de socio invalido", 400)
+        }
+
+        const partner = await partnerRepository.activePartner(id, false)
+        if(!partner){
+            throw new AppError("Socio no encontrado", 404)
+        }
+        return partner
+    }
+
+    async activatePartner(id: string){
+        if(!mongoose.isValidObjectId(id)){
+            throw new AppError("Id de socio invalido", 400)
+        }
+        const partner = await partnerRepository.activePartner(id, true)
+        if(!partner){
+            throw new AppError("Socio no encontrado", 404)
+        }
+        return partner
+    }
 }
 
 export const partnerService = new PartnerService()

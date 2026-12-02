@@ -55,6 +55,10 @@ class PartnerRepository {
     async deleteById(id: string): Promise<IPartner | null>{
         return PartnerModel.findByIdAndDelete(id).lean<IPartner>()
     }
+
+    async activePartner(id: string, active: boolean){
+        return PartnerModel.findByIdAndUpdate(id,{$set: {active: active}},{new: true, runValidators: true}).lean<IPartner>()
+    }
 }
 
 export const partnerRepository = new PartnerRepository()

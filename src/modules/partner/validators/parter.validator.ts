@@ -30,6 +30,13 @@ export const partnerFiltersSchema = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(10)
 }).strict()
 
+export const partnerActiveStatusSchema = z.object({
+    active: z.enum(["true","false"])
+    .transform((value) => {
+        return value === "true" })
+})
+
 export type CreatePartnerInput = z.infer<typeof createdPartnerSchema>
 export type UpdatePartnerInput = z.infer<typeof updatePartnerSchema>
 export type PartnerFiltersInput = z.infer<typeof partnerFiltersSchema>
+export type PartnerActiveStatusInput = z.infer<typeof partnerActiveStatusSchema>
