@@ -28,7 +28,6 @@ class AuthService {
             name: input.name,
             email: input.email.toLowerCase(),
             password: input.password,
-            role: input.role || "user",
         })
         const user: AuthenticatedUser = {
             id: createdUser._id.toString(),

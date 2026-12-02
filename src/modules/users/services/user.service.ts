@@ -28,8 +28,8 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
 }
 ////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////
-    async createUser(data: Pick<IUser,"name" | "email" | "password" | "role"> & Partial<Pick<IUser,"status">>){
-        const email = data.email.trim().toLowerCase()
+    async createUser(data: Pick<IUser,"name" | "email" | "password"> & Partial<Pick<IUser,"role" | "status">>){
+        const email = data.email.toLowerCase()
 
         const existingUser = await userRepository.findByEmail(email)
         
@@ -46,7 +46,7 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
         })
         return this.toSafeUser(newUser.toObject())
     }
-/////////////////////////////////////////////////////////////////
+
     async getUsers(){
         return userRepository.findAll()
     }
