@@ -1,0 +1,1 @@
+export const GYM_TIMEZONE = "America/Mexico_City"
