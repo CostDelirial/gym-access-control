@@ -4,6 +4,7 @@ import mongoose from "mongoose"
 import userRoutes from "../modules/users/routes/user.routes"
 import authRoutes from "../modules/auth/routes/auth.routes"
 import partnerRoutes from "../modules/partner/routes/partner.router"
+import membershipRoutes from "../modules/membership/routes/membership.routes"
 
 const router = Router()
 
@@ -37,5 +38,6 @@ router.get("/health/ready", (_req, res) => {
 router.use("/auth", authRoutes)
 router.use("/users", userRoutes)
 router.use("/partners", partnerRoutes)
+router.use("/membership", membershipRoutes)
 
 export default router;

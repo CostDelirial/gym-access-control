@@ -11,23 +11,23 @@ export const errorMiddleware = ( error: unknown, req: Request, res: Response, ne
     }
 
     let statusCode = 500
-    let message = "Erro interno del servidor"
+    let message = "Error interno del servidor"
 
     if(error instanceof AppError) {
         statusCode = error.statusCode
         message = error.message
     } else if (error instanceof ZodError){
         statusCode = 400
-        message = "error de validación"
+        message = "Error de validación"
     }else if(error instanceof mongoose.Error.CastError){
         statusCode = 400
-        message = "Identificacion no valida"
+        message = "Identificación no válida"
     } else if(error instanceof mongoose.Error.ValidationError) {
         statusCode = 400
-        message = "Erro de validacion en base de datos" 
+        message = "Error de validación en base de datos" 
     } else if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
         statusCode = 409
-        message = "revise que en realidad exista" 
+        message = "El registro ya existe" 
     }
 
     logger.error({
