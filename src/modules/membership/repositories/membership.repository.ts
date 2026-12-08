@@ -59,7 +59,7 @@
     }
     //////////////////////////////////////////////////////////actaulizar un estatusd emembresia
     async updateStatus(id: string, status: MembershipStatus){
-        return await MembershipModel.findByIdAndUpdate(id, { $set: { status } }, { new: true, runValidators: true })
+        return await MembershipModel.findByIdAndUpdate(id, { $set: { status } }, { returnDocument: "after", runValidators: true })
     }
 
 }

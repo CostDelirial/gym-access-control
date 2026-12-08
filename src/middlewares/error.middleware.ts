@@ -12,6 +12,7 @@ export const errorMiddleware = ( error: unknown, req: Request, res: Response, ne
 
     let statusCode = 500
     let message = "Error interno del servidor"
+    let errors: { field: string; message: string }[] | undefined
 
     if(error instanceof AppError) {
         statusCode = error.statusCode
@@ -19,6 +20,11 @@ export const errorMiddleware = ( error: unknown, req: Request, res: Response, ne
     } else if (error instanceof ZodError){
         statusCode = 400
         message = "Error de validación"
+        // Indica al cliente qué campo falló y por qué
+        errors = error.issues.map((issue) => ({
+            field: issue.path.join("."),
+            message: issue.message
+        }))
     }else if(error instanceof mongoose.Error.CastError){
         statusCode = 400
         message = "Identificación no válida"
@@ -40,6 +46,7 @@ export const errorMiddleware = ( error: unknown, req: Request, res: Response, ne
     )
     res.status(statusCode).json({
         success: false,
-        message
+        message,
+        ...(errors && { errors })
     })
 }

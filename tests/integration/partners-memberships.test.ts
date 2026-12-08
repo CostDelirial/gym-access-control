@@ -1,0 +1,191 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest"
+import { api, loginAs, bearer, newPartner } from "./helpers"
+import { MembershipModel } from "../../src/modules/membership/models/membership.model"
+
+let admin: string
+
+beforeEach(async () => {
+    admin = await loginAs("admin")
+})
+
+const createPartner = async (overrides: Record<string, unknown> = {}) => {
+    const res = await api().post("/api/v1/partners").set(bearer(admin)).send(newPartner(overrides))
+    expect(res.status).toBe(201)
+    return res.body.data as { _id: string; active: boolean }
+}
+
+const buy = (partnerId: string, type: string, price = 100) =>
+    api().post("/api/v1/memberships").set(bearer(admin)).send({ partnerId, type, price })
+
+describe("/partners", () => {
+    it("solo un admin puede gestionar socios", async () => {
+        const employee = await loginAs("employee")
+        expect((await api().get("/api/v1/partners").set(bearer(employee))).status).toBe(403)
+        expect((await api().get("/api/v1/partners")).status).toBe(401)
+    })
+
+    it("crea un socio activo con el correo normalizado", async () => {
+        const partner = await createPartner({ email: "  Juan@MAIL.com " })
+        expect(partner).toMatchObject({ active: true, email: "juan@mail.com", fingerprintStatus: "not_enrolled" })
+    })
+
+    it("409 si el correo ya pertenece a otro socio", async () => {
+        await createPartner({ email: "juan@mail.com" })
+        const res = await api().post("/api/v1/partners").set(bearer(admin)).send(newPartner({ email: "JUAN@mail.com" }))
+        expect(res.status).toBe(409)
+    })
+
+    it("lista con búsqueda, filtro y paginación", async () => {
+        await createPartner({ name: "María", lastName: "Gómez" })
+        await createPartner({ name: "Mario", lastName: "Ruiz" })
+        const pedro = await createPartner({ name: "Pedro", lastName: "Sánchez" })
+        await api().patch(`/api/v1/partners/${pedro._id}/deactivate`).set(bearer(admin)).expect(200)
+
+        const search = await api().get("/api/v1/partners?search=Mar").set(bearer(admin))
+        expect(search.body.data).toHaveLength(2)
+
+        const inactive = await api().get("/api/v1/partners?active=false").set(bearer(admin))
+        expect(inactive.body.data.map((p: any) => p.name)).toEqual(["Pedro"])
+
+        const page = await api().get("/api/v1/partners?limit=2&page=2").set(bearer(admin))
+        expect(page.body.data).toHaveLength(1)
+        expect(page.body.pagination).toEqual({ total: 3, page: 2, limit: 2, totalPages: 2 })
+    })
+
+    it("la búsqueda trata los caracteres especiales como texto (sin regex inyectada)", async () => {
+        await createPartner()
+        const res = await api().get(`/api/v1/partners?search=${encodeURIComponent(".*")}`).set(bearer(admin))
+        expect(res.status).toBe(200)
+        expect(res.body.data).toHaveLength(0)
+    })
+
+    it("actualiza un socio y valida los datos", async () => {
+        const partner = await createPartner()
+        const ok = await api().patch(`/api/v1/partners/${partner._id}`).set(bearer(admin)).send({ phone: "5598765432" })
+        expect(ok.status).toBe(200)
+        expect(ok.body.data.phone).toBe("5598765432")
+
+        expect((await api().patch(`/api/v1/partners/${partner._id}`).set(bearer(admin)).send({ phone: "12" })).status).toBe(400)
+        expect((await api().patch(`/api/v1/partners/${partner._id}`).set(bearer(admin)).send({})).status).toBe(400)
+        expect((await api().patch("/api/v1/partners/507f1f77bcf86cd799439011").set(bearer(admin)).send({ name: "Otro" })).status).toBe(404)
+    })
+
+    it("desactiva y reactiva un socio", async () => {
+        const partner = await createPartner()
+        const off = await api().patch(`/api/v1/partners/${partner._id}/deactivate`).set(bearer(admin))
+        expect(off.body.data.active).toBe(false)
+        const on = await api().patch(`/api/v1/partners/${partner._id}/activate`).set(bearer(admin))
+        expect(on.body.data.active).toBe(true)
+    })
+})
+
+describe("/memberships", () => {
+    afterEach(() => vi.useRealTimers())
+
+    it("crea una membresía semanal de 7 días que empieza hoy (hora del gimnasio)", async () => {
+        const partner = await createPartner()
+        const res = await buy(partner._id, "weekly", 250)
+
+        expect(res.status).toBe(201)
+        const { startDate, endDate, status, price } = res.body.data
+        expect(status).toBe("active")
+        expect(price).toBe(250)
+        const days = (new Date(endDate).getTime() - new Date(startDate).getTime()) / 86_400_000
+        expect(days).toBe(7)
+        expect(new Date(startDate).getTime()).toBeLessThanOrEqual(Date.now())
+    })
+
+    it.each([
+        ["daily", 1],
+        ["fortnightly", 15],
+    ])("%s dura %i días", async (type, expectedDays) => {
+        const partner = await createPartner()
+        const { startDate, endDate } = (await buy(partner._id, type)).body.data
+        expect((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86_400_000).toBe(expectedDays)
+    })
+
+    it("una segunda compra empieza cuando termina la vigente", async () => {
+        const partner = await createPartner()
+        const first = (await buy(partner._id, "weekly")).body.data
+        const second = (await buy(partner._id, "monthly")).body.data
+        expect(second.startDate).toBe(first.endDate)
+    })
+
+    it("si la anterior ya venció, la nueva empieza hoy y no en el pasado", async () => {
+        const partner = await createPartner()
+        await MembershipModel.create({
+            partnerId: partner._id,
+            type: "monthly",
+            startDate: new Date("2025-01-01T06:00:00Z"),
+            endDate: new Date("2025-02-01T06:00:00Z"),
+            price: 500,
+        })
+        const res = await buy(partner._id, "daily")
+        expect(new Date(res.body.data.startDate).getTime()).toBeGreaterThan(Date.now() - 86_400_000)
+    })
+
+    it("rechaza socios inactivos (403), inexistentes (404) y datos inválidos (400)", async () => {
+        const partner = await createPartner()
+        await api().patch(`/api/v1/partners/${partner._id}/deactivate`).set(bearer(admin))
+        expect((await buy(partner._id, "daily")).status).toBe(403)
+        expect((await buy("507f1f77bcf86cd799439011", "daily")).status).toBe(404)
+        expect((await buy(partner._id, "yearly")).status).toBe(400)
+        expect((await buy(partner._id, "daily", -5)).status).toBe(400)
+        expect(await MembershipModel.countDocuments()).toBe(0)
+    })
+
+    it("historial por socio, detalle y listado con filtros", async () => {
+        const ana = await createPartner({ name: "Ana" })
+        const luis = await createPartner({ name: "Luis" })
+        const m1 = (await buy(ana._id, "daily")).body.data
+        await buy(ana._id, "weekly")
+        await buy(luis._id, "monthly")
+
+        const history = await api().get(`/api/v1/memberships/partner/${ana._id}`).set(bearer(admin))
+        expect(history.status).toBe(200)
+        expect(history.body.message).toBe("Historial de membresías del socio")
+        expect(history.body.data).toHaveLength(2)
+
+        const detail = await api().get(`/api/v1/memberships/${m1._id}`).set(bearer(admin))
+        expect(detail.body.data.type).toBe("daily")
+
+        const monthly = await api().get("/api/v1/memberships?type=monthly").set(bearer(admin))
+        expect(monthly.body.data.total).toBe(1)
+
+        const byPartner = await api().get(`/api/v1/memberships?partnerId=${ana._id}&limit=1`).set(bearer(admin))
+        expect(byPartner.body.data).toMatchObject({ total: 2, limit: 1, totalPage: 2 })
+        expect(byPartner.body.data.data).toHaveLength(1)
+    })
+
+    it("cancela una membresía vigente, y no deja cancelarla dos veces", async () => {
+        const partner = await createPartner()
+        const m = (await buy(partner._id, "monthly")).body.data
+
+        const cancel = await api().patch(`/api/v1/memberships/${m._id}/cancel`).set(bearer(admin))
+        expect(cancel.status).toBe(200)
+        expect(cancel.body.data.status).toBe("cancelled")
+
+        expect((await api().patch(`/api/v1/memberships/${m._id}/cancel`).set(bearer(admin))).status).toBe(409)
+    })
+
+    it("una membresía cancelada no se toma en cuenta para encadenar la siguiente", async () => {
+        const partner = await createPartner()
+        const m = (await buy(partner._id, "monthly")).body.data
+        await api().patch(`/api/v1/memberships/${m._id}/cancel`).set(bearer(admin)).expect(200)
+
+        const next = (await buy(partner._id, "daily")).body.data
+        expect(next.startDate).toBe(m.startDate)
+    })
+
+    it("400 con id inválido y 404 con id inexistente", async () => {
+        expect((await api().get("/api/v1/memberships/abc").set(bearer(admin))).status).toBe(400)
+        expect((await api().get("/api/v1/memberships/507f1f77bcf86cd799439011").set(bearer(admin))).status).toBe(404)
+    })
+
+    it("un empleado no puede vender membresías (403)", async () => {
+        const partner = await createPartner()
+        const employee = await loginAs("employee")
+        const res = await api().post("/api/v1/memberships").set(bearer(employee)).send({ partnerId: partner._id, type: "daily", price: 50 })
+        expect(res.status).toBe(403)
+    })
+})

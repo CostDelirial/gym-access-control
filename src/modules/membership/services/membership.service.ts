@@ -17,12 +17,12 @@ class MembershipService {
         //buscar al socio
         const partner = await partnerRepository.findById(data.partnerId)
         if(!partner){
-            throw new AppError("el socio no existe",404)
+            throw new AppError("El socio no existe",404)
         }
 
         //verificar si esta activo
         if(!partner.active){
-            throw new AppError("El socio no esta activo y no puede adquiri una membresía", 403)
+            throw new AppError("El socio no esta activo y no puede adquirir una membresía", 403)
         }
 
         //convertir el id en objectId
@@ -51,7 +51,7 @@ class MembershipService {
     //////////////////////////////////////////////////////////////////
     async getByPartner(partnerId: string){
         if(!Types.ObjectId.isValid(partnerId)){
-            throw new AppError("Eñ ID del socio no es valido",400)
+            throw new AppError("El ID del socio no es válido",400)
         }
 
         const partner = await partnerRepository.findById(partnerId)
@@ -68,13 +68,13 @@ class MembershipService {
     //////////////////////////////////////////////////////////////////
     async getMembershipId(membershipId: string){
         if(!Types.ObjectId.isValid(membershipId)){
-            throw new AppError("El Id de la membresia no existe",400)
+            throw new AppError("El ID de la membresía no es válido",400)
         }
 
         const membership = await membershipRepository.findById(membershipId)
 
         if(!membership){
-            throw new AppError("nop hay registros", 404)
+            throw new AppError("La membresía no existe", 404)
         }
 
         return membership

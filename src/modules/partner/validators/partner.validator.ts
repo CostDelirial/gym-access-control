@@ -2,17 +2,17 @@ import { z } from "zod"
 
 
 export const createdPartnerSchema = z.object({
-    name: z.string().trim().min(3,"El nombnre debe tener al menos 3 caracteres ").max(80,"El nombre no puede superar 80 caracteres"),
-    lastName: z.string().trim().min(3, "lso apellidos debn tener al menos 3 caracteres").max(100, "Los apellidos no deben superar lso 100 caracteres"),
+    name: z.string().trim().min(3,"El nombre debe tener al menos 3 caracteres ").max(80,"El nombre no puede superar 80 caracteres"),
+    lastName: z.string().trim().min(3, "Los apellidos deben tener al menos 3 caracteres").max(100, "Los apellidos no deben superar los 100 caracteres"),
     phone: z.string().trim().regex(/^\d{10}$/, "El telefono debe tener exactamente 10 digitos"),
-    email: z.string().trim().email("Correo electronico invalida").max(254).optional()
+    email: z.string().trim().email("Correo electrónico inválido").max(254).optional()
 }).strict()
 
 export const updatePartnerSchema = z.object({
-    name: z.string().trim().min(3,"El nombnre debe tener al menos 3 caracteres ").max(80,"El nombre no puede superar 80 caracteres").optional(),
-    lastName: z.string().trim().min(3, "lso apellidos debn tener al menos 3 caracteres").max(100, "Los apellidos no deben superar los 100 caracteres").optional(),
+    name: z.string().trim().min(3,"El nombre debe tener al menos 3 caracteres ").max(80,"El nombre no puede superar 80 caracteres").optional(),
+    lastName: z.string().trim().min(3, "Los apellidos deben tener al menos 3 caracteres").max(100, "Los apellidos no deben superar los 100 caracteres").optional(),
     phone: z.string().trim().regex(/^\d{10}$/, "El telefono debe tener exactamente 10 digitos").optional(),
-    email: z.string().trim().email("Correo electronico invalida").max(254).optional(),
+    email: z.string().trim().email("Correo electrónico inválido").max(254).optional(),
     photoUrl: z.string().trim().max(500).nullable().optional(), 
 
 }).strict().refine((data) => Object.keys(data).length > 0, {message: "Debes proporcionar al menos un campo para actualizar"})

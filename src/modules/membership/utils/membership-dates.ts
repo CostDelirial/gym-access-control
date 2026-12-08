@@ -10,10 +10,13 @@ interface IMembershipDate {
 
 export function calculateMembershipDates(type: MembershipType, purchasedAt: Date, previousEndDate?: Date | null):IMembershipDate {
 
-    const start = previousEndDate ? DateTime.fromJSDate(previousEndDate,{ zone: GYM_TIMEZONE,}).startOf("day") : DateTime.fromJSDate(purchasedAt,{zone: GYM_TIMEZONE,}).startOf("day")
-    
+    // Si la membresía anterior sigue vigente, la nueva empieza cuando esa termina.
+    // Si ya venció (o no hay), empieza el día de la compra: nunca en el pasado.
+    const startBase = previousEndDate && previousEndDate > purchasedAt ? previousEndDate : purchasedAt
+    const start = DateTime.fromJSDate(startBase, { zone: GYM_TIMEZONE }).startOf("day")
+
     if(!start.isValid) {
-        throw new Error("No fue posible clacular la fecha de inicio")
+        throw new Error("No fue posible calcular la fecha de inicio")
     }
 
     let end: DateTime
@@ -22,10 +25,10 @@ export function calculateMembershipDates(type: MembershipType, purchasedAt: Date
             end = start.plus({days: 1})
             break;
         case "weekly":
-            end = start.plus({weeks: 7})
+            end = start.plus({days: 7})
             break;
         case "fortnightly":
-            end = start.plus({weeks: 15})
+            end = start.plus({days: 15})
             break;
         case "monthly":
             end = start.plus({months: 1})

@@ -8,7 +8,10 @@ import { DataHasher } from "../../../shared/utils/hasher"
 import { AuthResponse, AuthenticatedUser, LoginInput, RegisterInput } from "../interfaces/auth.interface"
 import { AppError } from "../../../shared/errors/app-error"
 
-const createAccessToken = (user: AuthenticatedUser): string => {
+// Hash bcrypt válido (cost 10) usado cuando el usuario no existe
+const DUMMY_HASH = "$2b$10$xNirMPq8t9Ep9TDl.8Hg5euj5oaoPmI0uUWhh1QiwbEkM6n4CBcp."
+
+const createAccessToken =(user: AuthenticatedUser): string => {
     return jwt.sign({ role: user.role }, env.JWT_ACCESS_SECRET, {
         subject: user.id,
         expiresIn: env.JWT_ACCESS_EXPIRES_IN as SignOptions["expiresIn"]
@@ -42,15 +45,13 @@ class AuthService {
         const email = input.email.toLowerCase()
 
         const user = await userRepository.findByEmail(email)
-        if(!user || !user.status){
-            throw new AppError("Usuario o password incorrecto",401)
-        }
 
-        
-    const passwordisValid = await DataHasher.comparePassword(input.password, user.password)
-    if(!passwordisValid){
-        throw new AppError("Usuario o password incorrecto", 401)
-    }
+        // Siempre se compara contra un hash (real o ficticio) para que el tiempo de respuesta
+        // no revele si el correo existe
+        const passwordisValid = await DataHasher.comparePassword(input.password, user?.password ?? DUMMY_HASH)
+        if(!user || !user.status || !passwordisValid){
+            throw new AppError("Usuario o password incorrecto", 401)
+        }
 
     const authenticatedUser: AuthenticatedUser = {
         id: user._id.toString(),

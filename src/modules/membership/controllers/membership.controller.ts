@@ -10,7 +10,7 @@ class MembershipController {
             const membership = await membershipService.create(input)
             res.status(201).json({
                 success: true,
-                message: "La membrecia se creo correctamente",
+                message: "La membresía se creó correctamente",
                 data: membership
             })
         }catch(error){
@@ -25,7 +25,7 @@ class MembershipController {
             const memberships = await membershipService.getByPartner(partnerId)
             res.status(200).json({
                 success: true,
-                mesasge: "Historial de membresias del usuario",
+                message: "Historial de membresías del socio",
                 data: memberships
             })
         }catch(error){
@@ -39,7 +39,7 @@ class MembershipController {
              const memberships = await membershipService.getMembershipId(membershipId)
             res.status(200).json({
                 success: true,
-                message: "Historial ded membresias",
+                message: "Detalle de la membresía",
                 data: memberships
             })
         }catch(error){

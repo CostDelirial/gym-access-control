@@ -16,7 +16,7 @@ const envSchema = z.object({
         (value) =>
             value.startsWith("mongodb://") ||
             value.startsWith("mongodb+srv://"),
-            "Conecion no valida paar MongoDB" 
+            "Conexión no válida para MongoDB" 
     ),
 
     JWT_ACCESS_SECRET: z.string().min(32),

@@ -3,6 +3,7 @@ import { userService } from "../services/user.service"
 
 import { createUserSchema, updateMyProfileSchema, updateUserSchema, userIdSchema} from "../validators/user.validator"
 import { AuthenticatedRequest } from "../../auth/interfaces/auth-request.interface"
+import { AppError } from "../../../shared/errors/app-error"
 class UserController {
 
     //////////////////////////////////////////ME//////////////////////////////
@@ -41,6 +42,11 @@ class UserController {
     createUser = async ( req: Request, res: Response, next: NextFunction) => {
         try {
             const data = createUserSchema.parse(req.body)
+            const requester = (req as AuthenticatedRequest).user!
+            // Un empleado solo puede crear usuarios básicos: nunca otro empleado ni un admin
+            if(requester.role !== "admin" && data.role !== "user"){
+                throw new AppError("No tienes permisos para asignar ese rol", 403)
+            }
             const user =  await userService.createUser(data)
 
             res.status(201).json({

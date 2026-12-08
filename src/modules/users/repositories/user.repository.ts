@@ -19,7 +19,7 @@ class UserRepository {
     }
 
     async updateById(id: string, data: Partial<IUser>){
-        return UserModel.findByIdAndUpdate(id, {$set: data},{new: true, runValidators: true}).select("-password").lean();
+        return UserModel.findByIdAndUpdate(id, {$set: data},{ returnDocument: "after", runValidators: true }).select("-password").lean();
     }
 
 

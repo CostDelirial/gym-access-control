@@ -3,7 +3,8 @@ import { env } from "../../config/env";
 
 
 export const logger = pino({
-  level: env?.NODE_ENV === "development" ? "debug" : "info",
+  // En pruebas no se imprime nada para no ensuciar la salida
+  level: env?.NODE_ENV === "test" ? "silent" : env?.NODE_ENV === "development" ? "debug" : "info",
 
   redact: {
     paths: [

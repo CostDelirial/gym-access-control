@@ -49,7 +49,7 @@ class PartnerRepository {
     }
 
     async updateById(id: string, data: UpdatePartnerInput): Promise<IPartner | null>{
-        return PartnerModel.findByIdAndUpdate(id,{$set: data},{new: true, runValidators: true}).lean<IPartner>()
+        return PartnerModel.findByIdAndUpdate(id,{$set: data},{ returnDocument: "after", runValidators: true }).lean<IPartner>()
     }
 
     async deleteById(id: string): Promise<IPartner | null>{
@@ -57,7 +57,7 @@ class PartnerRepository {
     }
 
     async activePartner(id: string, active: boolean){
-        return PartnerModel.findByIdAndUpdate(id,{$set: {active: active}},{new: true, runValidators: true}).lean<IPartner>()
+        return PartnerModel.findByIdAndUpdate(id,{$set: {active: active}},{ returnDocument: "after", runValidators: true }).lean<IPartner>()
     }
 }
 

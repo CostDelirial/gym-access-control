@@ -7,8 +7,7 @@ const userSchema = new Schema<IUser>({
     password: {type: String, required: true, select: false},
     status: {type: Boolean, default: true},
     role: {type: String, enum: USER_ROLES, default: "user"},
-    createdAt: {type: Date, default: Date.now},
-    
+
 },{
     timestamps: true,
     versionKey: false,

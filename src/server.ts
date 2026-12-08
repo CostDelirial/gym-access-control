@@ -44,7 +44,7 @@ const bootstrap = async ():Promise<void> => {
     })
 
   } catch(error){ 
-    logger.fatal({err: error}, "La aplicacion fallo al abrirce")
+    logger.fatal({err: error}, "La aplicación falló al iniciar")
     process.exitCode = 1
   }
 }

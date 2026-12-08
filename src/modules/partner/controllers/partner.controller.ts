@@ -11,7 +11,7 @@ class PartnerController {
         const partner = await partnerService.createPartner(validatedData)
         res.status(201).json({
             success: true,
-            message: "EL socio se creo correctamente",
+            message: "El socio se creó correctamente",
             data: partner
         })
     }catch(error){
