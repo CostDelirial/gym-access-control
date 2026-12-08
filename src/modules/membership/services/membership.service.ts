@@ -6,6 +6,8 @@ import { calculateMembershipDates } from '../utils/membership-dates'
 import { ICreateMembership } from '../interfaces/membership.interface'
 import { AppError } from '../../../shared/errors/app-error'
 import { CreateMembershipInput, GetMembershipsSchema } from "../validators/membership.validator"
+import { notify } from '../../../realtime/notifier'
+import { SOCKET_EVENTS, AUDIENCES } from '../../../realtime/events'
 
 
 class MembershipService {
@@ -46,7 +48,9 @@ class MembershipService {
             price: data.price
         }
 
-        return membershipRepository.create(membershipData)
+        const membership = await membershipRepository.create(membershipData)
+        notify(SOCKET_EVENTS.MEMBERSHIP_CREATED, membership, { roles: AUDIENCES.memberships })
+        return membership
     }
     //////////////////////////////////////////////////////////////////
     async getByPartner(partnerId: string){
@@ -98,7 +102,11 @@ class MembershipService {
         if(membership.endDate <= new Date()){
             throw new AppError("No se puede cancelar una membresia vencida", 409)
         }
-        return membershipRepository.updateStatus(membershipId,"cancelled")
+        const cancelled = await membershipRepository.updateStatus(membershipId,"cancelled")
+        if(cancelled){
+            notify(SOCKET_EVENTS.MEMBERSHIP_UPDATED, cancelled, { roles: AUDIENCES.memberships })
+        }
+        return cancelled
     }
 
     async getAll(filters: GetMembershipsSchema){

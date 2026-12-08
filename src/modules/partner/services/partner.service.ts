@@ -2,6 +2,8 @@ import { partnerRepository } from "../repositories/partner.repository"
 import { CreatePartnerInput,PartnerFiltersInput,UpdatePartnerInput } from "../validators/partner.validator" 
 import { AppError } from "../../../shared/errors/app-error"
 import mongoose from "mongoose"
+import { notify } from "../../../realtime/notifier"
+import { SOCKET_EVENTS, AUDIENCES } from "../../../realtime/events"
 
 
 class PartnerService {
@@ -16,15 +18,17 @@ class PartnerService {
                 }
 
             }
+            let partner
             try{
-                return await partnerRepository.create({...data,email: email || undefined })
+                partner = await partnerRepository.create({...data,email: email || undefined })
             }catch(error){
                 if(typeof error === "object" && error !== null && "code" in error && error.code === 11000){
                     throw new AppError("El socio ya existe",409)
                 }
                 throw error
             }
-
+            notify(SOCKET_EVENTS.PARTNER_CREATED, partner, { roles: AUDIENCES.partners })
+            return partner
         }
     ///////////////////////////////////////////////////////////
     async getParners(filters: PartnerFiltersInput){
@@ -65,18 +69,20 @@ class PartnerService {
 
             data = {...data, email}
         }
+        let updatePartner
         try{
-            const updatePartner = await partnerRepository.updateById(id, data)
-            if(!updatePartner){
-                throw new AppError("El socio no se encuentra", 404)
-            }
-            return updatePartner
+            updatePartner = await partnerRepository.updateById(id, data)
         }catch(error){
             if(typeof error === "object" && error !== null && "code" in error && error.code === 11000){
                 throw new AppError("El correo ya existe", 409)
             }
             throw error
         }
+        if(!updatePartner){
+            throw new AppError("El socio no se encuentra", 404)
+        }
+        notify(SOCKET_EVENTS.PARTNER_UPDATED, updatePartner, { roles: AUDIENCES.partners })
+        return updatePartner
     }
 
     /////////////////////////////////////////////////////////
@@ -89,6 +95,7 @@ class PartnerService {
         if(!deletePartner){
             throw new AppError("Socio no encontrado", 404)
         }
+        notify(SOCKET_EVENTS.PARTNER_DELETED, { _id: deletePartner._id }, { roles: AUDIENCES.partners })
         return deletePartner
     }
     ////////////////////////////////////////////////////////
@@ -101,6 +108,7 @@ class PartnerService {
         if(!partner){
             throw new AppError("Socio no encontrado", 404)
         }
+        notify(SOCKET_EVENTS.PARTNER_UPDATED, partner, { roles: AUDIENCES.partners })
         return partner
     }
 
@@ -112,6 +120,7 @@ class PartnerService {
         if(!partner){
             throw new AppError("Socio no encontrado", 404)
         }
+        notify(SOCKET_EVENTS.PARTNER_UPDATED, partner, { roles: AUDIENCES.partners })
         return partner
     }
 }

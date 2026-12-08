@@ -2,6 +2,8 @@ import app from "./index";
 import { env } from "./config/env"
 import { connectDatabase, disconnectDatabase } from "./config/database"
 import { logger } from "./shared/utils/logger"
+import { initSocket, closeSocket } from "./realtime/socket"
+
 const bootstrap = async ():Promise<void> => {
   try{
     //conectar MongoDB
@@ -11,6 +13,9 @@ const bootstrap = async ():Promise<void> => {
       logger.info({ port: env.PORT,environment: env.NODE_ENV},`servidor escuchando en puerto: ${env.PORT}`
       )
     })
+    //tiempo real: Socket.IO comparte el mismo puerto que la API
+    initSocket(server)
+
     //apagar servidor
     let isShuttingDown = false
     const shutdown = async (signal: string):Promise<void> => {
@@ -20,19 +25,21 @@ const bootstrap = async ():Promise<void> => {
 
       logger.info({signal}, "Se inicio el apagado")
 
-      server.close(async(error) => {
-        if(error) {
-          logger.error({err:error}, "Error al cerrar el servidor HTTP")
-          process.exitCode = 1
-        }
-        try{
-          await disconnectDatabase()
-        }catch {
-          process.exitCode = 1
-        }
+      try{
+        // Desconecta los sockets y cierra el servidor HTTP
+        await closeSocket()
+      }catch(error){
+        logger.error({err:error}, "Error al cerrar el servidor HTTP")
+        process.exitCode = 1
+      }
 
-        logger.info("La aplicacion se cerro satisfactoriamente")
-      })
+      try{
+        await disconnectDatabase()
+      }catch {
+        process.exitCode = 1
+      }
+
+      logger.info("La aplicacion se cerro satisfactoriamente")
     }
 
     process.once("SIGTERM", () => {
@@ -43,7 +50,7 @@ const bootstrap = async ():Promise<void> => {
       void shutdown("SIGINT")
     })
 
-  } catch(error){ 
+  } catch(error){
     logger.fatal({err: error}, "La aplicación falló al iniciar")
     process.exitCode = 1
   }

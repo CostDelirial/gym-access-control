@@ -2,6 +2,8 @@ import  { userRepository } from '../repositories/user.repository'
 import { IUser } from "../interfaces/user.interface"
 import { DataHasher } from '../../../shared/utils/hasher'
 import { AppError } from '../../../shared/errors/app-error'
+import { notify, disconnectUser } from '../../../realtime/notifier'
+import { SOCKET_EVENTS, AUDIENCES } from '../../../realtime/events'
 
 
 
@@ -44,7 +46,9 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
             ...(data.role !== undefined && { role: data.role }),
             ...(data.status !== undefined && { status: data.status })
         })
-        return this.toSafeUser(newUser.toObject())
+        const safeUser = this.toSafeUser(newUser.toObject())
+        notify(SOCKET_EVENTS.USER_CREATED, safeUser, { roles: AUDIENCES.users })
+        return safeUser
     }
 
     async getUsers(){
@@ -69,6 +73,12 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
         const updatedUser = await userRepository.updateById(id, data)
         if(!updatedUser){
             throw new AppError("El usuario no existe",404)
+        }
+        // Lo reciben los admins (listado de usuarios) y el propio usuario (su perfil /me)
+        notify(SOCKET_EVENTS.USER_UPDATED, updatedUser, { roles: AUDIENCES.users, userIds: [id] })
+        // Un usuario desactivado deja de recibir eventos de inmediato
+        if(data.status === false){
+            disconnectUser(id)
         }
         return updatedUser
     }

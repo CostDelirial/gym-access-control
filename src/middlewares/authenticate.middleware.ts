@@ -1,57 +1,29 @@
 import { Request, Response, NextFunction} from "express"
-import jwt, { JwtPayload } from "jsonwebtoken"
 
-import { env } from "../config/env"
 import { AuthenticatedRequest } from "../modules/auth/interfaces/auth-request.interface"
-import { UserRole, isUserRole } from "../modules/users/interfaces/user.interface"
-
-
-interface AccessTokenPayload extends JwtPayload {
-    role: UserRole
-}
+import { verifyAccessToken } from "../modules/auth/utils/access-token"
 
 export const authenticate = (req: Request, res: Response, next: NextFunction): void => {
+    const authorization = req.headers.authorization
+    const token = authorization?.startsWith("Bearer ") ? authorization.slice(7).trim() : ""
+
+    if(!token) {
+        res.status(401).json({
+            success: false,
+            message: "Se requiere autenticacion por token"
+        })
+        return
+    }
+
     try{
-        const authorization = req.headers.authorization
-        if(!authorization?.startsWith("Bearer ")) {
-            res.status(401).json({
-                success: false,
-                message: "Se requiere autenticacion por token"
-            })
-            return
-        }
-
-        const token = authorization.split(" ")[1]
-
-        if(!token){
-            res.status(401).json({
-                success: false, 
-                message: "Token incorrecto"
-            })
-            return
-        }
-
-        const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as AccessTokenPayload
-
-        if( typeof decoded.sub !== "string" || !isUserRole(decoded.role)) {
-            res.status(401).json({
-                success: false,
-                message: "Se requiere autenticacion por token"
-            })
-            return
-        }
-
-        (req as AuthenticatedRequest).user = {
-            id: decoded.sub,
-            role: decoded.role
-        }
-
-        next()
-
-    }catch(error){
+        (req as AuthenticatedRequest).user = verifyAccessToken(token)
+    }catch{
         res.status(401).json({
             success: false,
             message: "Incorrecto o expiro el token"
         })
+        return
     }
+
+    next()
 }
