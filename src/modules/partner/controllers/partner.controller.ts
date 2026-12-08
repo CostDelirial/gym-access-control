@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express"
 import { partnerService } from "../services/partner.service"
 
-import { createdPartnerSchema,updatePartnerSchema, partnerFiltersSchema } from "../validators/parter.validator"
+import { createdPartnerSchema,updatePartnerSchema, partnerFiltersSchema } from "../validators/partner.validator"
 import { AppError } from "../../../shared/errors/app-error"
 
 class PartnerController {

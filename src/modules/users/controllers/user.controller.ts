@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express"
 import { userService } from "../services/user.service"
 
 import { createUserSchema, updateMyProfileSchema, updateUserSchema, userIdSchema} from "../validators/user.validator"
-import { AuthenticatedRequest } from "../../auth/interfaces/auth-request.ineterface"
+import { AuthenticatedRequest } from "../../auth/interfaces/auth-request.interface"
 class UserController {
 
     //////////////////////////////////////////ME//////////////////////////////

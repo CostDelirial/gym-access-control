@@ -2,7 +2,7 @@ import { Request, Response, NextFunction} from "express"
 import jwt, { JwtPayload } from "jsonwebtoken"
 
 import { env } from "../config/env"
-import { AuthenticatedRequest } from "../modules/auth/interfaces/auth-request.ineterface"
+import { AuthenticatedRequest } from "../modules/auth/interfaces/auth-request.interface"
 import { UserRole, isUserRole } from "../modules/users/interfaces/user.interface"
 
 

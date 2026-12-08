@@ -2,7 +2,7 @@ import { Types } from 'mongoose'
 
 import { partnerRepository } from '../../partner/repositories/partner.repository'
 import { membershipRepository } from '../repositories/membership.repository'
-import { calculateMembershipDates } from '../utils/membership-dayes'
+import { calculateMembershipDates } from '../utils/membership-dates'
 import { ICreateMembership } from '../interfaces/membership.interface'
 import { AppError } from '../../../shared/errors/app-error'
 import { CreateMembershipInput, GetMembershipsSchema } from "../validators/membership.validator"

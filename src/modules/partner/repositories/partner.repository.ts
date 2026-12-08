@@ -1,6 +1,6 @@
 import { PartnerModel } from "../models/partner.model"
 import { IPartner, IPartnerFilters } from "../interfaces/partner.interface"
-import { CreatePartnerInput,UpdatePartnerInput } from "../validators/parter.validator"
+import { CreatePartnerInput,UpdatePartnerInput } from "../validators/partner.validator"
 import { escapeRegex } from "../../../shared/utils/escape-regex"
 
 class PartnerRepository {

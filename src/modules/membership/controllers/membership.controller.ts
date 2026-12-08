@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express"
 import { membershipService } from "../services/membership.service"
 import { createMembershipSchema,getMembershipByIdSchema, getMembershipsSchema } from "../validators/membership.validator"
-import { getByPartnerId } from "../../partner/validators/parter.validator"
+import { getByPartnerId } from "../../partner/validators/partner.validator"
 
 class MembershipController {
     async createMembership( req: Request, res: Response, next: NextFunction):Promise<void>{

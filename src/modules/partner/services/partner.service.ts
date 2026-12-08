@@ -1,5 +1,5 @@
 import { partnerRepository } from "../repositories/partner.repository"
-import { CreatePartnerInput,PartnerFiltersInput,UpdatePartnerInput } from "../validators/parter.validator" 
+import { CreatePartnerInput,PartnerFiltersInput,UpdatePartnerInput } from "../validators/partner.validator" 
 import { AppError } from "../../../shared/errors/app-error"
 import mongoose from "mongoose"
 

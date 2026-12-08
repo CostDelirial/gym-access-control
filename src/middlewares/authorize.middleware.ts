@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express"
-import { AuthenticatedRequest } from "../modules/auth/interfaces/auth-request.ineterface"
+import { AuthenticatedRequest } from "../modules/auth/interfaces/auth-request.interface"
 import { UserRole } from "../modules/users/interfaces/user.interface"
 
 export const authorize = (...allowedRoles: UserRole[]) => {

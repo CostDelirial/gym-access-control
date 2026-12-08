@@ -1,7 +1,7 @@
 import { Schema, model } from "mongoose"
 import { FINGERPRINT_STATUSES, IPartner } from "../interfaces/partner.interface"
 
-// Los límites de longitud deben coincidir con los del validador zod (parter.validator.ts)
+// Los límites de longitud deben coincidir con los del validador zod (partner.validator.ts)
 const partnerSchema = new Schema<IPartner>({
     zkUserId: { type: Number, default: null, min: 1 },
     name: { type: String, required: true, trim: true, minlength: 3, maxlength: 80 },
