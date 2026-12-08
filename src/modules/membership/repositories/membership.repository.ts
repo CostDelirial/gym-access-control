@@ -1,6 +1,6 @@
  import { Types }  from "mongoose"
  import { MembershipModel } from "../models/membership.model"
- import { ICreateMembership, MembershipStatus } from "../interfaces/membership.interface"
+ import { ICreateMembership, MembershipStatus, IMembershipFilters } from "../interfaces/membership.interface"
 
  export class MembershipRepository {
     ///////////////////////////////////////////////////////////crear Membresia
@@ -12,8 +12,42 @@
         return await MembershipModel.findById(id)
     }
     //////////////////////////////////////////////////////////buscar membresias o enlistarlas
-    async findAll(){
-        return await MembershipModel.find()
+    async findAll(filters: IMembershipFilters){
+        const { partnerId, status, type, page = 1, limit = 10 } = filters
+
+        const query: Record<string, unknown> = {}
+
+        if(partnerId){
+            query.partnerId = new Types.ObjectId(partnerId)
+        }
+
+        if(status){
+            query.status = status
+        }
+
+        if(type){
+            query.type= type 
+        }
+
+        const skip = (page -1)* limit
+
+        const [data, total] = await Promise.all([
+            MembershipModel.find(query)
+            .sort({purchasedAt: -1})
+            .skip(skip)
+            .limit(limit)
+            .lean(),
+
+            MembershipModel.countDocuments(query)
+        ])
+        
+        return {
+            data,
+            total,
+            page,
+            limit,
+            totalPage: Math.ceil(total / limit)
+        }
     }
     //////////////////////////////////////////////////////////Encontrar membresias de un socio
     async findLatestByPartner(partnerId: Types.ObjectId){

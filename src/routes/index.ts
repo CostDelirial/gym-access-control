@@ -38,6 +38,6 @@ router.get("/health/ready", (_req, res) => {
 router.use("/auth", authRoutes)
 router.use("/users", userRoutes)
 router.use("/partners", partnerRoutes)
-router.use("/membership", membershipRoutes)
+router.use("/memberships", membershipRoutes)
 
 export default router;

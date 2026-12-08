@@ -36,7 +36,12 @@ export const partnerActiveStatusSchema = z.object({
         return value === "true" })
 })
 
+export const getByPartnerId = z.object({
+    partnerId: z.string().regex(/^[a-f\d]{24}$/i, "El ID no es válido"),
+}).strict()
+
 export type CreatePartnerInput = z.infer<typeof createdPartnerSchema>
 export type UpdatePartnerInput = z.infer<typeof updatePartnerSchema>
 export type PartnerFiltersInput = z.infer<typeof partnerFiltersSchema>
 export type PartnerActiveStatusInput = z.infer<typeof partnerActiveStatusSchema>
+export type GetByPartnerId = z.infer<typeof getByPartnerId>

@@ -5,7 +5,7 @@ import { membershipRepository } from '../repositories/membership.repository'
 import { calculateMembershipDates } from '../utils/membership-dayes'
 import { ICreateMembership } from '../interfaces/membership.interface'
 import { AppError } from '../../../shared/errors/app-error'
-import { CreateMembershipInput } from "../validators/membership.validator"
+import { CreateMembershipInput, GetMembershipsSchema } from "../validators/membership.validator"
 
 
 class MembershipService {
@@ -47,6 +47,62 @@ class MembershipService {
         }
 
         return membershipRepository.create(membershipData)
+    }
+    //////////////////////////////////////////////////////////////////
+    async getByPartner(partnerId: string){
+        if(!Types.ObjectId.isValid(partnerId)){
+            throw new AppError("Eñ ID del socio no es valido",400)
+        }
+
+        const partner = await partnerRepository.findById(partnerId)
+
+        if(!partner){
+            throw new AppError("El socio no existe", 404)
+        }
+
+        const objectId = new Types.ObjectId(partnerId)
+
+        return membershipRepository.findAllByPartner(objectId)
+
+    }
+    //////////////////////////////////////////////////////////////////
+    async getMembershipId(membershipId: string){
+        if(!Types.ObjectId.isValid(membershipId)){
+            throw new AppError("El Id de la membresia no existe",400)
+        }
+
+        const membership = await membershipRepository.findById(membershipId)
+
+        if(!membership){
+            throw new AppError("nop hay registros", 404)
+        }
+
+        return membership
+    }
+    //////////////////////////////////////////////////////////////////
+    async  cancelMembership(membershipId: string){
+        if(!Types.ObjectId.isValid(membershipId)){
+            throw new AppError("El ID de la membresia no es valido",400)
+        }
+
+        const membership = await membershipRepository.findById(membershipId)
+
+        if(!membership){
+            throw new AppError("La membresia no existe", 404)
+        }
+
+        if(membership.status === "cancelled") {
+            throw new AppError("La membresia ya esta cancelada",409)
+        }
+
+        if(membership.endDate <= new Date()){
+            throw new AppError("No se puede cancelar una membresia vencida", 409)
+        }
+        return membershipRepository.updateStatus(membershipId,"cancelled")
+    }
+
+    async getAll(filters: GetMembershipsSchema){
+        return membershipRepository.findAll(filters)
     }
 }
 export const membershipService = new MembershipService()

@@ -8,4 +8,23 @@ export const createMembershipSchema = z.object({
     price: z.number().finite("El precio debe ser un número válido").min(0, "El precio de ser mayor o igual a cero ")
 }).strict()
 
+export const getMembershipByIdSchema = z.object({
+    membershipId: z.string().regex(/^[a-f\d]{24}$/i, "El ID no es válido"),
+}).strict()
+
+export const getMembershipsSchema = z.object({
+    partnerId: z.string().regex(/^[a-f\d]{24}$/i, "El ID del socio no es válido").optional(),
+    type: z.enum(["daily","weekly", "fortnightly", "monthly" ]).optional(),
+    status: z.enum(["active", "cancelled","expired"]).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(10)
+}).strict()
+
+
+
+////////////////////////////
+
+////////////////////////////
 export type CreateMembershipInput = z.infer<typeof createMembershipSchema>
+export type GetMembershipByIdSchema = z.infer<typeof getMembershipByIdSchema>
+export type GetMembershipsSchema = z.infer<typeof getMembershipsSchema>

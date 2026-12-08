@@ -26,7 +26,7 @@ export interface IMembership {
 }
 
 export interface IMembershipFilters {
-    partnerId?: string
+    partnerId?: string | null
     status?: MembershipStatus
     type?: MembershipType
     page?: number
