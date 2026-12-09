@@ -13,33 +13,40 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 class MembershipService {
     async create(data: CreateMembershipInput) {
-        //validar Id del socio
+        ///////////////////////validar Id del socio
         if(!Types.ObjectId.isValid(data.partnerId)) {
             throw new AppError("El id del socio no es valido", 400)
         }
-        //buscar al socio
+        //////////////////////////buscar al socio
         const partner = await partnerRepository.findById(data.partnerId)
         if(!partner){
             throw new AppError("El socio no existe",404)
         }
 
-        //verificar si esta activo
+        ///////////////////////////////verificar si esta activo
         if(!partner.active){
             throw new AppError("El socio no esta activo y no puede adquirir una membresía", 403)
         }
 
-        //convertir el id en objectId
-        const partnerId = new Types.ObjectId(data.partnerId)
-
-        //buscar la ultima membresia no cancelada
+        const membership = await this.createForPartner(new Types.ObjectId(data.partnerId), data)
+        notify(SOCKET_EVENTS.MEMBERSHIP_CREATED, membership, { roles: AUDIENCES.memberships })
+        return membership
+    }
+    //////////////////////////////////////////////////////////////////
+    /**
+     * Calcula las fechas y guarda la membresía. NO valida al socio ni avisa por socket:
+     * eso lo hace quien la llama (create, o el alta de socio con membresía)
+     */
+    async createForPartner(partnerId: Types.ObjectId, data: Pick<CreateMembershipInput, "type" | "price">) {
+        /////////////////////buscar la ultima membresia no cancelada
         const previousMembership = await membershipRepository.findLatestByPartner(partnerId)
-         
-        // registrar el momento de pago
+
+        //////////////////// registrar el momento de pago
         const purchasedAt = new Date()
 
         const { startDate, endDate } = calculateMembershipDates(data.type, purchasedAt,previousMembership?.endDate ?? null )
 
-        // preparar Data para mongo
+        //////////////////////// preparar Data para mongo
         const membershipData: ICreateMembership = {
             partnerId,
             type: data.type,
@@ -49,9 +56,7 @@ class MembershipService {
             price: data.price
         }
 
-        const membership = await membershipRepository.create(membershipData)
-        notify(SOCKET_EVENTS.MEMBERSHIP_CREATED, membership, { roles: AUDIENCES.memberships })
-        return membership
+        return membershipRepository.create(membershipData)
     }
     //////////////////////////////////////////////////////////////////
     async getByPartner(partnerId: string){
@@ -104,8 +109,8 @@ class MembershipService {
             throw new AppError("No se puede cancelar una membresia vencida", 409)
         }
 
-        // Si hay otra membresía encadenada después de esta, cancelarla dejaría un hueco
-        // entre las fechas: se debe cancelar primero la más reciente
+        ////////////////////////////// Si hay otra membresía encadenada después de esta, cancelarla dejaría un hueco
+        ////////////////////////////// entre las fechas: se debe cancelar primero la más reciente
         const latest = await membershipRepository.findLatestByPartner(membership.partnerId)
         if(latest && latest._id.toString() !== membershipId){
             throw new AppError("El socio tiene una membresía posterior; cancela primero la más reciente", 409)
@@ -141,7 +146,7 @@ class MembershipService {
             membershipRepository.findLatestByPartner(objectId),
         ])
 
-        // Hasta cuándo tiene pagado contando membresías encadenadas a futuro
+        ////////////////////////// Hasta cuándo tiene pagado contando membresías encadenadas a futuro
         const paidUntil = latest && latest.endDate > at ? latest.endDate : null
 
         let reason: AccessDeniedReason | null = null
@@ -158,8 +163,7 @@ class MembershipService {
             daysLeft: paidUntil ? Math.ceil((paidUntil.getTime() - at.getTime()) / DAY_MS) : 0,
         }
     }
-    //////////////////////////////////////////////////////////////////
-    /** Marca como "expired" las membresías activas cuyo periodo terminó. Lo ejecuta el job periódico */
+    ////////////////////////////////////////////////////////////////// Marca como "expired" las membresías activas cuyo periodo terminó. Lo ejecuta el job periódico 
     async expireOverdue(now: Date = new Date()){
         const expired = await membershipRepository.expireOverdue(now)
         if(expired.length > 0){

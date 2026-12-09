@@ -126,6 +126,19 @@ describe("Eventos de socios y membresías", () => {
 
         expect(received).toEqual([])
     })
+
+    it("el alta con membresía avisa partner:created y membership:created", async () => {
+        const admin = await loginAs("admin")
+        const socket = await connectClient(admin)
+        const partnerEvent = waitFor(socket, SOCKET_EVENTS.PARTNER_CREATED)
+        const membershipEvent = waitFor(socket, SOCKET_EVENTS.MEMBERSHIP_CREATED)
+
+        const res = await api().post("/api/v1/partners/with-membership").set(bearer(admin))
+            .send(newPartner({ membership: { type: "daily", price: 50 } })).expect(201)
+
+        expect((await partnerEvent)._id).toBe(res.body.data.partner._id)
+        expect((await membershipEvent).partnerId).toBe(res.body.data.partner._id)
+    })
 })
 
 describe("Eventos de usuarios", () => {

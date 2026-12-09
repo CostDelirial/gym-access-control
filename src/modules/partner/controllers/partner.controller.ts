@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express"
 import { partnerService } from "../services/partner.service"
 
-import { createdPartnerSchema,updatePartnerSchema, partnerFiltersSchema, partnerSearchSchema } from "../validators/partner.validator"
+import { createdPartnerSchema,createPartnerWithMembershipSchema,updatePartnerSchema, partnerFiltersSchema, partnerSearchSchema } from "../validators/partner.validator"
 import { AppError } from "../../../shared/errors/app-error"
 
 class PartnerController {
@@ -13,6 +13,20 @@ class PartnerController {
             success: true,
             message: "El socio se creó correctamente",
             data: partner
+        })
+    }catch(error){
+        next(error)
+    }
+ }
+
+ async createPartnerWithMembership(req: Request, res: Response, next: NextFunction):Promise<void>{
+    try{
+        const validatedData = createPartnerWithMembershipSchema.parse(req.body)
+        const result = await partnerService.createPartnerWithMembership(validatedData)
+        res.status(201).json({
+            success: true,
+            message: "El socio y su membresía se registraron correctamente",
+            data: result
         })
     }catch(error){
         next(error)

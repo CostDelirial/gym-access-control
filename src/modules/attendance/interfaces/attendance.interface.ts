@@ -1,7 +1,7 @@
 import { Types } from "mongoose"
 import { AccessDeniedReason } from "../../membership/interfaces/membership.interface"
 
-/** manual: la registró recepción desde el front. device: llegó del lector de huellas (F22) */
+///////////////// manual: la registró recepción desde el front. device: llegó del lector de huellas (F22) 
 export const ATTENDANCE_SOURCES = ["manual", "device"] as const
 export type AttendanceSource = (typeof ATTENDANCE_SOURCES)[number]
 
@@ -10,11 +10,11 @@ export const ATTENDANCE_DENIED_REASONS = ["partner_inactive", "no_membership", "
 export interface IAttendance {
     partnerId: Types.ObjectId
     granted: boolean
-    /** Motivo del rechazo; null si se permitió la entrada */
+    //////////////////////Motivo del rechazo; null si se permitió la entrada 
     reason: AccessDeniedReason | null
     membershipId: Types.ObjectId | null
     source: AttendanceSource
-    /** Usuario que la registró (null si vino del dispositivo) */
+    ///////////////////// Usuario que la registró (null si vino del dispositivo)
     registeredBy: Types.ObjectId | null
     checkedAt: Date
     createdAt: Date

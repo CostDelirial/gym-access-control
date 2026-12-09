@@ -10,8 +10,8 @@ interface IMembershipDate {
 
 export function calculateMembershipDates(type: MembershipType, purchasedAt: Date, previousEndDate?: Date | null):IMembershipDate {
 
-    // Si la membresía anterior sigue vigente, la nueva empieza cuando esa termina.
-    // Si ya venció (o no hay), empieza el día de la compra: nunca en el pasado.
+    //////////////////// Si la membresía anterior sigue vigente, la nueva empieza cuando esa termina.
+    //////////////////// Si ya venció (o no hay), empieza el día de la compra: nunca en el pasado.
     const startBase = previousEndDate && previousEndDate > purchasedAt ? previousEndDate : purchasedAt
     const start = DateTime.fromJSDate(startBase, { zone: GYM_TIMEZONE }).startOf("day")
 

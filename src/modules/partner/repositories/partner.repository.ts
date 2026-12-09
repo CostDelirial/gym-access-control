@@ -40,7 +40,7 @@ class PartnerRepository {
         return { data, total}
     }
 
-    /** Cada palabra debe aparecer en el nombre, apellidos o teléfono (en cualquier orden, sin importar acentos) */
+    ////////////////////////// Cada palabra debe aparecer en el nombre, apellidos o teléfono (en cualquier orden, sin importar acentos) 
     async search({ q, active, limit }: PartnerSearchInput): Promise<IPartnerSearchResult[]>{
         const terms = q.split(/\s+/).filter(Boolean).slice(0, 5)
         const query: Record<string, unknown> = {

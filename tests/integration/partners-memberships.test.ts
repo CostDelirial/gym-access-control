@@ -132,6 +132,52 @@ describe("/partners", () => {
     })
 })
 
+describe("POST /partners/with-membership", () => {
+    const enroll = (body: Record<string, unknown>, token = admin) =>
+        api().post("/api/v1/partners/with-membership").set(bearer(token)).send(body)
+
+    it("registra al socio nuevo y su primera membresía, que empieza hoy", async () => {
+        const res = await enroll(newPartner({ email: "Nuevo@Mail.com", membership: { type: "weekly", price: 250 } }))
+
+        expect(res.status).toBe(201)
+        const { partner, membership } = res.body.data
+        expect(partner).toMatchObject({ name: "Juan", email: "nuevo@mail.com", active: true })
+        expect(membership).toMatchObject({ partnerId: partner._id, type: "weekly", price: 250, status: "active" })
+        expect((new Date(membership.endDate).getTime() - new Date(membership.startDate).getTime()) / 86_400_000).toBe(7)
+        expect(new Date(membership.startDate).getTime()).toBeLessThanOrEqual(Date.now())
+
+        // Queda con acceso de inmediato
+        const access = await api().get(`/api/v1/memberships/partner/${partner._id}/access`).set(bearer(admin))
+        expect(access.body.data.hasAccess).toBe(true)
+    })
+
+    it("400 sin crear nada si falta la membresía o sus datos son inválidos", async () => {
+        const PartnerCount = () => api().get("/api/v1/partners").set(bearer(admin)).then((r) => r.body.pagination.total)
+
+        expect((await enroll(newPartner())).status).toBe(400)
+        const invalid = await enroll(newPartner({ membership: { type: "yearly", price: -1 } }))
+        expect(invalid.status).toBe(400)
+        expect(invalid.body.errors.map((e: any) => e.field).sort()).toEqual(["membership.price", "membership.type"])
+        expect((await enroll(newPartner({ membership: { type: "daily", price: 50, startDate: "2026-01-01" } }))).status).toBe(400)
+        expect((await enroll(newPartner({ phone: "123", membership: { type: "daily", price: 50 } }))).status).toBe(400)
+
+        expect(await PartnerCount()).toBe(0)
+        expect(await MembershipModel.countDocuments()).toBe(0)
+    })
+
+    it("409 si el correo ya existe, sin crear membresía", async () => {
+        await createPartner({ email: "juan@mail.com" })
+        const res = await enroll(newPartner({ email: "JUAN@mail.com", membership: { type: "daily", price: 50 } }))
+        expect(res.status).toBe(409)
+        expect(await MembershipModel.countDocuments()).toBe(0)
+    })
+
+    it("solo un admin puede usarlo", async () => {
+        const res = await enroll(newPartner({ membership: { type: "daily", price: 50 } }), await loginAs("employee"))
+        expect(res.status).toBe(403)
+    })
+})
+
 describe("/memberships", () => {
     afterEach(() => vi.useRealTimers())
 

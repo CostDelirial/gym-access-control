@@ -15,6 +15,10 @@ vi.mock("../../../src/modules/partner/repositories/partner.repository", () => ({
 vi.mock("../../../src/modules/membership/repositories/membership.repository", () => ({
     membershipRepository: { existsForPartner: vi.fn(async () => false) },
 }))
+vi.mock("../../../src/modules/membership/services/membership.service", () => ({
+    membershipService: { createForPartner: vi.fn() },
+}))
+vi.mock("../../../src/realtime/notifier", () => ({ notify: vi.fn() }))
 vi.mock("../../../src/modules/attendance/repositories/attendance.repository", () => ({
     attendanceRepository: { existsForPartner: vi.fn(async () => false) },
 }))
@@ -23,6 +27,8 @@ import { partnerService } from "../../../src/modules/partner/services/partner.se
 import { partnerRepository } from "../../../src/modules/partner/repositories/partner.repository"
 import { membershipRepository } from "../../../src/modules/membership/repositories/membership.repository"
 import { attendanceRepository } from "../../../src/modules/attendance/repositories/attendance.repository"
+import { membershipService } from "../../../src/modules/membership/services/membership.service"
+import { notify } from "../../../src/realtime/notifier"
 
 const repo = vi.mocked(partnerRepository)
 const ID = new Types.ObjectId().toString()
@@ -128,5 +134,45 @@ describe("partnerService.deletePartner", () => {
 
         await expect(partnerService.deletePartner(ID)).rejects.toMatchObject({ statusCode: 409 })
         expect(repo.deleteById).not.toHaveBeenCalled()
+    })
+})
+
+
+describe("partnerService.createPartnerWithMembership", () => {
+    const input = { ...partner, email: " Nuevo@MAIL.com ", membership: { type: "monthly" as const, price: 500 } }
+    const saved = { _id: new Types.ObjectId(ID), ...partner, email: "nuevo@mail.com", active: true } as any
+
+    it("crea al socio y su membresía, y avisa de ambos al final", async () => {
+        repo.findByEmail.mockResolvedValue(null)
+        repo.create.mockResolvedValue(saved)
+        vi.mocked(membershipService.createForPartner).mockResolvedValue({ _id: new Types.ObjectId(), type: "monthly" } as any)
+
+        const result = await partnerService.createPartnerWithMembership(input)
+
+        // El socio se guarda sin el campo membership y con el correo normalizado
+        expect(repo.create).toHaveBeenCalledWith({ ...partner, email: "nuevo@mail.com" })
+        expect(vi.mocked(membershipService.createForPartner).mock.calls[0]![0].toString()).toBe(ID)
+        expect(membershipService.createForPartner).toHaveBeenCalledWith(saved._id, { type: "monthly", price: 500 })
+        expect(result.partner).toBe(saved)
+        expect(vi.mocked(notify).mock.calls.map((call) => call[0])).toEqual(["partner:created", "membership:created"])
+    })
+
+    it("si la membresía falla, borra al socio recién creado y no avisa nada", async () => {
+        repo.findByEmail.mockResolvedValue(null)
+        repo.create.mockResolvedValue(saved)
+        vi.mocked(membershipService.createForPartner).mockRejectedValue(new Error("mongo caído"))
+
+        await expect(partnerService.createPartnerWithMembership(input)).rejects.toThrow("mongo caído")
+
+        expect(repo.deleteById).toHaveBeenCalledWith(ID)
+        expect(notify).not.toHaveBeenCalled()
+    })
+
+    it("409 por correo repetido sin crear nada", async () => {
+        repo.findByEmail.mockResolvedValue({ _id: new Types.ObjectId() } as any)
+
+        await expect(partnerService.createPartnerWithMembership(input)).rejects.toMatchObject({ statusCode: 409 })
+        expect(repo.create).not.toHaveBeenCalled()
+        expect(membershipService.createForPartner).not.toHaveBeenCalled()
     })
 })

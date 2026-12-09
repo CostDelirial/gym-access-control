@@ -1,9 +1,11 @@
 import { partnerRepository } from "../repositories/partner.repository"
-import { CreatePartnerInput,PartnerFiltersInput,PartnerSearchInput,UpdatePartnerInput } from "../validators/partner.validator" 
+import { CreatePartnerInput,CreatePartnerWithMembershipInput,PartnerFiltersInput,PartnerSearchInput,UpdatePartnerInput } from "../validators/partner.validator" 
 import { AppError } from "../../../shared/errors/app-error"
 import mongoose from "mongoose"
 import { notify } from "../../../realtime/notifier"
 import { membershipRepository } from "../../membership/repositories/membership.repository"
+import { membershipService } from "../../membership/services/membership.service"
+import { logger } from "../../../shared/utils/logger"
 import { attendanceRepository } from "../../attendance/repositories/attendance.repository"
 import { SOCKET_EVENTS, AUDIENCES } from "../../../realtime/events"
 
@@ -11,6 +13,33 @@ import { SOCKET_EVENTS, AUDIENCES } from "../../../realtime/events"
 class PartnerService {
     //////////////////////////////////////////////////////////
         async createPartner(data: CreatePartnerInput){
+            const partner = await this.insertPartner(data)
+            notify(SOCKET_EVENTS.PARTNER_CREATED, partner, { roles: AUDIENCES.partners })
+            return partner
+        }
+    ////////////////////////////////////////////////////////// Socio nuevo que paga su primera membresía en el mismo momento.
+        async createPartnerWithMembership(data: CreatePartnerWithMembershipInput){
+            const { membership: membershipData, ...partnerData } = data
+            const partner = await this.insertPartner(partnerData)
+
+            let membership
+            try{
+                membership = await membershipService.createForPartner(partner._id, membershipData)
+            }catch(error){
+                try{
+                    await partnerRepository.deleteById(partner._id.toString())
+                }catch(rollbackError){
+                    logger.error({ err: rollbackError, partnerId: partner._id }, "No se pudo revertir el alta del socio")
+                }
+                throw error
+            }
+
+            notify(SOCKET_EVENTS.PARTNER_CREATED, partner, { roles: AUDIENCES.partners })
+            notify(SOCKET_EVENTS.MEMBERSHIP_CREATED, membership, { roles: AUDIENCES.memberships })
+            return { partner, membership }
+        }
+    ////////////////////////////////////////////////////////// Normaliza el correo, verifica que no se repita y guarda al socio (sin avisar) 
+        private async insertPartner(data: CreatePartnerInput){
             const email = data.email?.trim().toLocaleLowerCase()
 
             if(email){
@@ -20,17 +49,14 @@ class PartnerService {
                 }
 
             }
-            let partner
             try{
-                partner = await partnerRepository.create({...data,email: email || undefined })
+                return await partnerRepository.create({...data,email: email || undefined })
             }catch(error){
                 if(typeof error === "object" && error !== null && "code" in error && error.code === 11000){
                     throw new AppError("El socio ya existe",409)
                 }
                 throw error
             }
-            notify(SOCKET_EVENTS.PARTNER_CREATED, partner, { roles: AUDIENCES.partners })
-            return partner
         }
     ///////////////////////////////////////////////////////////
     async getParners(filters: PartnerFiltersInput){

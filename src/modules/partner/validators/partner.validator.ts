@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { createMembershipSchema } from "../../membership/validators/membership.validator"
 
 
 export const createdPartnerSchema = z.object({
@@ -6,6 +7,11 @@ export const createdPartnerSchema = z.object({
     lastName: z.string().trim().min(3, "Los apellidos deben tener al menos 3 caracteres").max(100, "Los apellidos no deben superar los 100 caracteres"),
     phone: z.string().trim().regex(/^\d{10}$/, "El telefono debe tener exactamente 10 digitos"),
     email: z.string().trim().email("Correo electrónico inválido").max(254).optional()
+}).strict()
+
+// Alta de socio nuevo que paga su primera membresía en el mismo momento
+export const createPartnerWithMembershipSchema = createdPartnerSchema.extend({
+    membership: createMembershipSchema.pick({ type: true, price: true }).strict(),
 }).strict()
 
 export const updatePartnerSchema = z.object({
@@ -50,6 +56,7 @@ export const getByPartnerId = z.object({
 }).strict()
 
 export type CreatePartnerInput = z.infer<typeof createdPartnerSchema>
+export type CreatePartnerWithMembershipInput = z.infer<typeof createPartnerWithMembershipSchema>
 export type UpdatePartnerInput = z.infer<typeof updatePartnerSchema>
 export type PartnerFiltersInput = z.infer<typeof partnerFiltersSchema>
 export type PartnerSearchInput = z.infer<typeof partnerSearchSchema>

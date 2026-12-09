@@ -75,7 +75,7 @@
             .lean()
         if (overdue.length === 0) return []
 
-        // se repite la condicion por si alguna se cancelo entre la busqueda y la actualizacion
+        ////////////////////////////////////////////////se repite la condicion por si alguna se cancelo entre la busqueda y la actualizacion
         await MembershipModel.updateMany(
             { _id: { $in: overdue.map((m) => m._id) }, status: "active" },
             { $set: { status: "expired" } }
