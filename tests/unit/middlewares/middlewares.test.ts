@@ -15,20 +15,26 @@ import { AppError } from "../../../src/shared/errors/app-error"
 import { env } from "../../../src/config/env"
 import { mockRequest, mockResponse, mockNext } from "../../helpers/http"
 
+vi.mock("../../../src/modules/auth/repositories/revoked-token.repository", () => ({
+    revokedTokenRepository: { isRevoked: vi.fn(async () => false) },
+}))
+import { revokedTokenRepository } from "../../../src/modules/auth/repositories/revoked-token.repository"
+
 const USER_ID = "507f1f77bcf86cd799439011"
 const sign = (payload: object, options: jwt.SignOptions = {}, secret = env.JWT_ACCESS_SECRET) =>
-    jwt.sign(payload, secret, { subject: USER_ID, expiresIn: "15m", ...options })
+    jwt.sign(payload, secret, { subject: USER_ID, jwtid: "sesion-1", expiresIn: "15m", ...options })
 
 describe("authenticate", () => {
-    it("acepta un token válido y agrega req.user", () => {
+    it("acepta un token válido y agrega req.user con el id de sesión", async () => {
         const req = mockRequest({ headers: { authorization: `Bearer ${sign({ role: "admin" })}` } })
         const res = mockResponse()
         const next = mockNext()
 
-        authenticate(req, res, next)
+        await authenticate(req, res, next)
 
         expect(next).toHaveBeenCalledOnce()
-        expect((req as any).user).toEqual({ id: USER_ID, role: "admin" })
+        expect((req as any).user).toEqual({ id: USER_ID, role: "admin", jti: "sesion-1", exp: expect.any(Number) })
+        expect(revokedTokenRepository.isRevoked).toHaveBeenCalledWith("sesion-1")
     })
 
     it.each([
@@ -36,35 +42,62 @@ describe("authenticate", () => {
         ["sin Bearer", "Token abc"],
         ["Bearer vacío", "Bearer "],
         ["token basura", "Bearer abc.def.ghi"],
-    ])("responde 401 %s", (_label, authorization) => {
+    ])("responde 401 %s", async (_label, authorization) => {
         const req = mockRequest({ headers: authorization ? { authorization } : {} })
         const res = mockResponse()
         const next = mockNext()
 
-        authenticate(req, res, next)
+        await authenticate(req, res, next)
 
         expect(res.statusCode).toBe(401)
         expect(next).not.toHaveBeenCalled()
     })
 
-    it("responde 401 con token firmado con otro secreto", () => {
+    it("responde 401 con token firmado con otro secreto", async () => {
         const token = sign({ role: "admin" }, {}, "otro-secreto-de-mas-de-32-caracteres-xx")
         const res = mockResponse()
-        authenticate(mockRequest({ headers: { authorization: `Bearer ${token}` } }), res, mockNext())
+        await authenticate(mockRequest({ headers: { authorization: `Bearer ${token}` } }), res, mockNext())
         expect(res.statusCode).toBe(401)
     })
 
-    it("responde 401 con token expirado", () => {
+    it("responde 401 con token expirado", async () => {
         const token = sign({ role: "admin" }, { expiresIn: -10 })
         const res = mockResponse()
-        authenticate(mockRequest({ headers: { authorization: `Bearer ${token}` } }), res, mockNext())
+        await authenticate(mockRequest({ headers: { authorization: `Bearer ${token}` } }), res, mockNext())
         expect(res.statusCode).toBe(401)
     })
 
-    it("responde 401 si el rol del token no existe", () => {
+    it("responde 401 si el rol del token no existe", async () => {
         const res = mockResponse()
-        authenticate(mockRequest({ headers: { authorization: `Bearer ${sign({ role: "superadmin" })}` } }), res, mockNext())
+        await authenticate(mockRequest({ headers: { authorization: `Bearer ${sign({ role: "superadmin" })}` } }), res, mockNext())
         expect(res.statusCode).toBe(401)
+    })
+
+    it("responde 401 con un token sin id de sesión (emitido antes del logout)", async () => {
+        const token = jwt.sign({ role: "admin" }, env.JWT_ACCESS_SECRET, { subject: USER_ID, expiresIn: "15m" })
+        const res = mockResponse()
+        await authenticate(mockRequest({ headers: { authorization: `Bearer ${token}` } }), res, mockNext())
+        expect(res.statusCode).toBe(401)
+    })
+
+    it("responde 401 si la sesión se cerró con logout", async () => {
+        vi.mocked(revokedTokenRepository.isRevoked).mockResolvedValueOnce(true)
+        const res = mockResponse()
+        const next = mockNext()
+        await authenticate(mockRequest({ headers: { authorization: `Bearer ${sign({ role: "admin" })}` } }), res, next)
+        expect(res.statusCode).toBe(401)
+        expect((res as any).body.message).toBe("La sesión fue cerrada")
+        expect(next).not.toHaveBeenCalled()
+    })
+
+    it("si falla la consulta a la base pasa el error (500), no responde 401", async () => {
+        const dbError = new Error("mongo caído")
+        vi.mocked(revokedTokenRepository.isRevoked).mockRejectedValueOnce(dbError)
+        const res = mockResponse()
+        const next = mockNext()
+        await authenticate(mockRequest({ headers: { authorization: `Bearer ${sign({ role: "admin" })}` } }), res, next)
+        expect(next).toHaveBeenCalledWith(dbError)
+        expect(res.statusCode).not.toBe(401)
     })
 })
 

@@ -1,21 +1,16 @@
-import jwt, { SignOptions } from "jsonwebtoken"
-
 import { env } from "../../../config/env"
 import { userRepository } from "../../users/repositories/user.repository"
 import { DataHasher } from "../../../shared/utils/hasher"
 
 import { AuthResponse, AuthenticatedUser, LoginInput } from "../interfaces/auth.interface"
 import { AppError } from "../../../shared/errors/app-error"
+import { createAccessToken } from "../utils/access-token"
+import { revokedTokenRepository } from "../repositories/revoked-token.repository"
+import { AuthenticatedUserPayload } from "../interfaces/auth-request.interface"
+import { disconnectSession } from "../../../realtime/notifier"
 
 // Hash bcrypt válido (cost 10) usado cuando el usuario no existe
 const DUMMY_HASH = "$2b$10$xNirMPq8t9Ep9TDl.8Hg5euj5oaoPmI0uUWhh1QiwbEkM6n4CBcp."
-
-const createAccessToken =(user: AuthenticatedUser): string => {
-    return jwt.sign({ role: user.role }, env.JWT_ACCESS_SECRET, {
-        subject: user.id,
-        expiresIn: env.JWT_ACCESS_EXPIRES_IN as SignOptions["expiresIn"]
-    })
-}
 
 const buildAuthResponse = ( user: AuthenticatedUser): AuthResponse => ({
     user,
@@ -45,6 +40,16 @@ class AuthService {
     }
 
     return buildAuthResponse(authenticatedUser)
+    }
+
+    /**
+     * Cierra la sesión del token con que se hizo la petición: queda revocado hasta su
+     * vencimiento natural y se desconectan los sockets abiertos con él.
+     * Las demás sesiones del mismo usuario (otros dispositivos) siguen activas.
+     */
+    async logout(session: AuthenticatedUserPayload): Promise<void> {
+        await revokedTokenRepository.revoke(session.jti, session.id, new Date(session.exp * 1000))
+        await disconnectSession(session.id, session.jti)
     }
 }
 

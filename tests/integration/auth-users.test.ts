@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { api, loginAs, bearer, PASSWORD } from "./helpers"
 import UserModel from "../../src/modules/users/models/user.model"
+import { RevokedTokenModel } from "../../src/modules/auth/models/revoked-token.model"
 import { userService } from "../../src/modules/users/services/user.service"
 import { ensureInitialAdmin } from "../../src/bootstrap/initial-admin"
 
@@ -91,6 +92,52 @@ describe("POST /auth/login", () => {
         await UserModel.updateOne({ email: "ana@gym.test" }, { status: false })
         const res = await api().post("/api/v1/auth/login").send({ email: "ana@gym.test", password: user.password })
         expect(res.status).toBe(401)
+    })
+})
+
+describe("POST /auth/logout", () => {
+    const loginToken = async () => {
+        const res = await api().post("/api/v1/auth/login").send({ email: "admin@gym.test", password: PASSWORD })
+        return res.body.data.accessToken as string
+    }
+
+    it("cierra la sesión: el mismo token deja de servir", async () => {
+        const token = await loginAs("admin")
+        await api().get("/api/v1/users/me").set(bearer(token)).expect(200)
+
+        const logout = await api().post("/api/v1/auth/logout").set(bearer(token))
+        expect(logout.status).toBe(200)
+        expect(logout.body).toEqual({ success: true, message: "Sesión cerrada" })
+
+        const after = await api().get("/api/v1/users/me").set(bearer(token))
+        expect(after.status).toBe(401)
+        expect(after.body.message).toBe("La sesión fue cerrada")
+        // Un segundo logout con el mismo token también es 401
+        expect((await api().post("/api/v1/auth/logout").set(bearer(token))).status).toBe(401)
+    })
+
+    it("solo cierra esa sesión: otro login del mismo usuario sigue activo", async () => {
+        const reception = await loginAs("admin")
+        const phone = await loginToken()
+
+        await api().post("/api/v1/auth/logout").set(bearer(reception)).expect(200)
+
+        expect((await api().get("/api/v1/users/me").set(bearer(phone))).status).toBe(200)
+        // Y puede volver a iniciar sesión normalmente
+        expect((await api().get("/api/v1/users/me").set(bearer(await loginToken()))).status).toBe(200)
+    })
+
+    it("guarda la revocación solo hasta que el token habría vencido", async () => {
+        const token = await loginAs("admin")
+        await api().post("/api/v1/auth/logout").set(bearer(token)).expect(200)
+
+        const { exp, jti } = JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString())
+        const revoked = await RevokedTokenModel.findOne({ jti }).lean()
+        expect(revoked!.expiresAt.getTime()).toBe(exp * 1000)
+    })
+
+    it("401 sin token", async () => {
+        expect((await api().post("/api/v1/auth/logout")).status).toBe(401)
     })
 })
 

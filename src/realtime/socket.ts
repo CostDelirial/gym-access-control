@@ -3,7 +3,7 @@ import { Server, Socket } from "socket.io"
 
 import { env } from "../config/env"
 import { logger } from "../shared/utils/logger"
-import { verifyAccessToken } from "../modules/auth/utils/access-token"
+import { authenticateToken, TokenRevokedError } from "../modules/auth/utils/access-token"
 import { AuthenticatedUserPayload } from "../modules/auth/interfaces/auth-request.interface"
 import { UserRole } from "../modules/users/interfaces/user.interface"
 
@@ -35,14 +35,14 @@ export const initSocket = (httpServer: HttpServer): Server => {
     })
 
     ////////////////////////////////////Solo se conectan usuarios con un token válido, igual que en la API HTTP
-    io.use((socket, next) => {
+    io.use(async (socket, next) => {
         const token = extractToken(socket)
         if (!token) return next(new Error("Se requiere autenticacion por token"))
         try {
-            (socket.data as SocketData).user = verifyAccessToken(token)
+            (socket.data as SocketData).user = await authenticateToken(token)
             next()
-        } catch {
-            next(new Error("Incorrecto o expiro el token"))
+        } catch (error) {
+            next(new Error(error instanceof TokenRevokedError ? error.message : "Incorrecto o expiro el token"))
         }
     })
 

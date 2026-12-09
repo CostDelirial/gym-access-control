@@ -31,6 +31,20 @@ export const notify = (event: SocketEvent, payload: unknown, targets: Targets): 
     }
 }
 
+/** Expulsa solo los sockets abiertos con una sesión (token) concreta: se usa en el logout */
+export const disconnectSession = async (userId: string, jti: string): Promise<void> => {
+    const io = getIO()
+    if (!io) return
+    try {
+        const sockets = await io.in(rooms.user(userId)).fetchSockets()
+        for (const socket of sockets) {
+            if ((socket.data as { user?: { jti?: string } }).user?.jti === jti) socket.disconnect(true)
+        }
+    } catch (error) {
+        logger.error({ err: error, userId }, "No se pudieron cerrar los sockets de la sesión")
+    }
+}
+
 /** Expulsa los sockets de un usuario (p. ej. cuando lo desactivan) */
 export const disconnectUser = (userId: string): void => {
     getIO()?.in(rooms.user(userId)).disconnectSockets(true)

@@ -2,6 +2,7 @@ import { Router } from "express"
 import { authControler } from "../controllers/auth.controller"
 import { createRateLimiter } from "../../../middlewares/rate-limit.middleware"
 import { env } from "../../../config/env"
+import { authenticate } from "../../../middlewares/authenticate.middleware"
 
 const router = Router()
 
@@ -20,5 +21,8 @@ export const loginRateLimiter = createRateLimiter({
 // y los demás usuarios los da de alta un admin o employee en POST /users
 
 router.post("/login", loginRateLimiter, (req, res, next) => authControler.login(req,res,next))
+
+// Cierra la sesión del token enviado en Authorization
+router.post("/logout", authenticate, (req, res, next) => authControler.logout(req,res,next))
 
 export default router

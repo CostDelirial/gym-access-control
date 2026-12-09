@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express"
 
 import { authService } from "../services/auth.service"
 import { loginSchema } from "../validators/auth.validator"
+import { AuthenticatedRequest } from "../interfaces/auth-request.interface"
 
 class AuthController { 
 async login( req: Request, res: Response, next: NextFunction):Promise<void> {
@@ -12,6 +13,18 @@ async login( req: Request, res: Response, next: NextFunction):Promise<void> {
         res.status(200).json({
             success: true,
             data: result
+        })
+    } catch(error) {
+        next(error)
+    }
+}
+
+async logout(req: Request, res: Response, next: NextFunction):Promise<void> {
+    try {
+        await authService.logout((req as AuthenticatedRequest).user!)
+        res.status(200).json({
+            success: true,
+            message: "Sesión cerrada"
         })
     } catch(error) {
         next(error)

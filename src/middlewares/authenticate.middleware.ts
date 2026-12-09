@@ -1,9 +1,10 @@
 import { Request, Response, NextFunction} from "express"
 
-import { AuthenticatedRequest } from "../modules/auth/interfaces/auth-request.interface"
+import { AuthenticatedRequest, AuthenticatedUserPayload } from "../modules/auth/interfaces/auth-request.interface"
 import { verifyAccessToken } from "../modules/auth/utils/access-token"
+import { revokedTokenRepository } from "../modules/auth/repositories/revoked-token.repository"
 
-export const authenticate = (req: Request, res: Response, next: NextFunction): void => {
+export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const authorization = req.headers.authorization
     const token = authorization?.startsWith("Bearer ") ? authorization.slice(7).trim() : ""
 
@@ -15,8 +16,9 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
         return
     }
 
+    let user: AuthenticatedUserPayload
     try{
-        (req as AuthenticatedRequest).user = verifyAccessToken(token)
+        user = verifyAccessToken(token)
     }catch{
         res.status(401).json({
             success: false,
@@ -25,5 +27,17 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
         return
     }
 
+    // Sesión cerrada con logout. Si la consulta falla, es un error del servidor (500), no del token
+    try{
+        if(await revokedTokenRepository.isRevoked(user.jti)){
+            res.status(401).json({ success: false, message: "La sesión fue cerrada" })
+            return
+        }
+    }catch(error){
+        next(error)
+        return
+    }
+
+    (req as AuthenticatedRequest).user = user
     next()
 }

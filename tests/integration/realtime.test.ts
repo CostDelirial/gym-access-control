@@ -9,7 +9,7 @@ import { initSocket, closeSocket } from "../../src/realtime/socket"
 import { SOCKET_EVENTS } from "../../src/realtime/events"
 import { env } from "../../src/config/env"
 import UserModel from "../../src/modules/users/models/user.model"
-import { api, loginAs, bearer, newPartner } from "./helpers"
+import { api, loginAs, bearer, newPartner, PASSWORD } from "./helpers"
 
 let httpServer: HttpServer
 let url: string
@@ -138,6 +138,23 @@ describe("Eventos de socios y membresías", () => {
 
         expect((await partnerEvent)._id).toBe(res.body.data.partner._id)
         expect((await membershipEvent).partnerId).toBe(res.body.data.partner._id)
+    })
+})
+
+describe("Logout y sockets", () => {
+    it("el logout desconecta solo los sockets de esa sesión y el token ya no puede reconectar", async () => {
+        const token = await loginAs("admin")
+        const other = (await api().post("/api/v1/auth/login").send({ email: "admin@gym.test", password: PASSWORD })).body.data.accessToken
+        const closing = await connectClient(token)
+        const staying = await connectClient(other)
+
+        const disconnected = new Promise<string>((resolve) => closing.once("disconnect", resolve))
+        await api().post("/api/v1/auth/logout").set(bearer(token)).expect(200)
+
+        expect(await disconnected).toBe("io server disconnect")
+        await pause(150)
+        expect(staying.connected).toBe(true)
+        await expect(connectClient(token)).rejects.toThrow("La sesión fue cerrada")
     })
 })
 
