@@ -76,8 +76,9 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
         }
         // Lo reciben los admins (listado de usuarios) y el propio usuario (su perfil /me)
         notify(SOCKET_EVENTS.USER_UPDATED, updatedUser, { roles: AUDIENCES.users, userIds: [id] })
-        // Un usuario desactivado deja de recibir eventos de inmediato
-        if(data.status === false){
+        // Un usuario desactivado deja de recibir eventos de inmediato.
+        // Con un cambio de rol también se cortan sus sockets: al reconectar entran a las salas del rol nuevo
+        if(data.status === false || (data.role !== undefined && data.role !== user.role)){
             disconnectUser(id)
         }
         return updatedUser

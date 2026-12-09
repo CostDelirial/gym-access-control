@@ -4,6 +4,7 @@ import { env } from "../../../config/env"
 import { AuthenticatedUserPayload } from "../interfaces/auth-request.interface"
 import { isUserRole, UserRole } from "../../users/interfaces/user.interface"
 import { revokedTokenRepository } from "../repositories/revoked-token.repository"
+import { userRepository } from "../../users/repositories/user.repository"
 
 /** Cada token lleva un id único (jti) para poder cerrarlo con logout */
 export const createAccessToken = (user: { id: string, role: UserRole }): string =>
@@ -13,7 +14,7 @@ export const createAccessToken = (user: { id: string, role: UserRole }): string 
         expiresIn: env.JWT_ACCESS_EXPIRES_IN as SignOptions["expiresIn"]
     })
 
-/** Valida firma, vencimiento y formato. NO consulta si se cerró la sesión (ver authenticateToken) */
+/** Valida firma, vencimiento y formato. NO consulta la base (ver checkSession) */
 export const verifyAccessToken = (token: string): AuthenticatedUserPayload => {
     const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as JwtPayload
 
@@ -29,16 +30,26 @@ export const verifyAccessToken = (token: string): AuthenticatedUserPayload => {
     return { id: decoded.sub, role: decoded.role, jti: decoded.jti, exp: decoded.exp }
 }
 
-export class TokenRevokedError extends Error {
-    constructor(){ super("La sesión fue cerrada") }
-}
+/** El token es válido pero la sesión ya no: logout, usuario desactivado o eliminado */
+export class SessionError extends Error {}
 
 /**
- * Verificación completa para HTTP y sockets: token válido Y sesión no cerrada.
- * Lanza TokenRevokedError si se hizo logout con ese token; otros errores si es inválido o expiró.
+ * Comprueba en la base que la sesión siga vigente:
+ * - el token no se cerró con logout;
+ * - el usuario existe y está activo (status true).
+ * Devuelve el payload con el rol ACTUAL de la base, así un cambio de rol aplica de inmediato.
+ * Lanza SessionError en esos casos; un fallo de la base se propaga tal cual (debe ser 500).
  */
-export const authenticateToken = async (token: string): Promise<AuthenticatedUserPayload> => {
-    const user = verifyAccessToken(token)
-    if (await revokedTokenRepository.isRevoked(user.jti)) throw new TokenRevokedError()
-    return user
+export const checkSession = async (payload: AuthenticatedUserPayload): Promise<AuthenticatedUserPayload> => {
+    const [revoked, user] = await Promise.all([
+        revokedTokenRepository.isRevoked(payload.jti),
+        userRepository.findAuthState(payload.id),
+    ])
+    if (revoked) throw new SessionError("La sesión fue cerrada")
+    if (!user || !user.status) throw new SessionError("La cuenta no está activa")
+    return { ...payload, role: user.role }
 }
+
+/** Verificación completa (token + sesión). La usa Socket.IO */
+export const authenticateToken = async (token: string): Promise<AuthenticatedUserPayload> =>
+    checkSession(verifyAccessToken(token))

@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction} from "express"
 
 import { AuthenticatedRequest, AuthenticatedUserPayload } from "../modules/auth/interfaces/auth-request.interface"
-import { verifyAccessToken } from "../modules/auth/utils/access-token"
-import { revokedTokenRepository } from "../modules/auth/repositories/revoked-token.repository"
+import { checkSession, SessionError, verifyAccessToken } from "../modules/auth/utils/access-token"
 
 export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const authorization = req.headers.authorization
@@ -27,13 +26,15 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
         return
     }
 
-    // Sesión cerrada con logout. Si la consulta falla, es un error del servidor (500), no del token
+    // Sesión cerrada con logout, o usuario desactivado/eliminado.
+    // Si la consulta a la base falla, es un error del servidor (500), no del token
     try{
-        if(await revokedTokenRepository.isRevoked(user.jti)){
-            res.status(401).json({ success: false, message: "La sesión fue cerrada" })
+        user = await checkSession(user)
+    }catch(error){
+        if(error instanceof SessionError){
+            res.status(401).json({ success: false, message: error.message })
             return
         }
-    }catch(error){
         next(error)
         return
     }

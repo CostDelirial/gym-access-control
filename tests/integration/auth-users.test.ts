@@ -142,6 +142,42 @@ describe("POST /auth/logout", () => {
 })
 
 describe("/users", () => {
+    it("un usuario desactivado pierde el acceso al instante, con un token que aún no vence", async () => {
+        const admin = await loginAs("admin")
+        const employee = await loginAs("employee")
+        await api().get("/api/v1/users/me").set(bearer(employee)).expect(200)
+
+        const target = await UserModel.findOne({ email: "employee@gym.test" }).lean()
+        await api().patch(`/api/v1/users/${target!._id}`).set(bearer(admin)).send({ status: false }).expect(200)
+
+        const res = await api().get("/api/v1/users/me").set(bearer(employee))
+        expect(res.status).toBe(401)
+        expect(res.body.message).toBe("La cuenta no está activa")
+
+        // Al reactivarlo, el mismo token vuelve a servir (no se hizo logout)
+        await api().patch(`/api/v1/users/${target!._id}`).set(bearer(admin)).send({ status: true }).expect(200)
+        await api().get("/api/v1/users/me").set(bearer(employee)).expect(200)
+    })
+
+    it("un usuario borrado de la base ya no puede usar su token", async () => {
+        const token = await loginAs("user")
+        await UserModel.deleteOne({ email: "user@gym.test" })
+        expect((await api().get("/api/v1/users/me").set(bearer(token))).status).toBe(401)
+    })
+
+    it("un cambio de rol aplica de inmediato sin volver a iniciar sesión", async () => {
+        const admin = await loginAs("admin")
+        const employee = await loginAs("employee")
+        await api().get("/api/v1/attendance").set(bearer(employee)).expect(200)
+
+        const target = await UserModel.findOne({ email: "employee@gym.test" }).lean()
+        await api().patch(`/api/v1/users/${target!._id}`).set(bearer(admin)).send({ role: "user" }).expect(200)
+        expect((await api().get("/api/v1/attendance").set(bearer(employee))).status).toBe(403)
+
+        await api().patch(`/api/v1/users/${target!._id}`).set(bearer(admin)).send({ role: "admin" }).expect(200)
+        await api().get("/api/v1/dashboard/summary").set(bearer(employee)).expect(200)
+    })
+
     it("401 sin token", async () => {
         expect((await api().get("/api/v1/users")).status).toBe(401)
     })

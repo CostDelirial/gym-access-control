@@ -10,6 +10,11 @@ class UserRepository {
         return UserModel.findById(id).select("-password").lean();
     }
 
+    /** Solo lo necesario para validar una sesión en cada petición */
+    async findAuthState(id: string){
+        return UserModel.findById(id).select({ status: 1, role: 1 }).lean<{ status: boolean, role: IUser["role"] }>()
+    }
+
     async existsByRole(role: IUser["role"]){
         return (await UserModel.exists({ role })) !== null
     }

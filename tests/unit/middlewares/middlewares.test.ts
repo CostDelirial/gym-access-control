@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest"
+import { describe, it, expect, vi, beforeEach } from "vitest"
 import jwt from "jsonwebtoken"
 import mongoose from "mongoose"
 import { z } from "zod"
@@ -18,13 +18,22 @@ import { mockRequest, mockResponse, mockNext } from "../../helpers/http"
 vi.mock("../../../src/modules/auth/repositories/revoked-token.repository", () => ({
     revokedTokenRepository: { isRevoked: vi.fn(async () => false) },
 }))
+vi.mock("../../../src/modules/users/repositories/user.repository", () => ({
+    userRepository: { findAuthState: vi.fn() },
+}))
 import { revokedTokenRepository } from "../../../src/modules/auth/repositories/revoked-token.repository"
+import { userRepository } from "../../../src/modules/users/repositories/user.repository"
 
 const USER_ID = "507f1f77bcf86cd799439011"
 const sign = (payload: object, options: jwt.SignOptions = {}, secret = env.JWT_ACCESS_SECRET) =>
     jwt.sign(payload, secret, { subject: USER_ID, jwtid: "sesion-1", expiresIn: "15m", ...options })
 
 describe("authenticate", () => {
+    beforeEach(() => {
+        vi.mocked(revokedTokenRepository.isRevoked).mockResolvedValue(false)
+        vi.mocked(userRepository.findAuthState).mockResolvedValue({ status: true, role: "admin" })
+    })
+
     it("acepta un token válido y agrega req.user con el id de sesión", async () => {
         const req = mockRequest({ headers: { authorization: `Bearer ${sign({ role: "admin" })}` } })
         const res = mockResponse()
@@ -88,6 +97,26 @@ describe("authenticate", () => {
         expect(res.statusCode).toBe(401)
         expect((res as any).body.message).toBe("La sesión fue cerrada")
         expect(next).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ["desactivado", { status: false, role: "admin" as const }],
+        ["eliminado", null],
+    ])("responde 401 si el usuario fue %s, aunque el token siga vigente", async (_label, state) => {
+        vi.mocked(userRepository.findAuthState).mockResolvedValue(state)
+        const res = mockResponse()
+        const next = mockNext()
+        await authenticate(mockRequest({ headers: { authorization: `Bearer ${sign({ role: "admin" })}` } }), res, next)
+        expect(res.statusCode).toBe(401)
+        expect((res as any).body.message).toBe("La cuenta no está activa")
+        expect(next).not.toHaveBeenCalled()
+    })
+
+    it("usa el rol actual de la base, no el del token", async () => {
+        vi.mocked(userRepository.findAuthState).mockResolvedValue({ status: true, role: "employee" })
+        const req = mockRequest({ headers: { authorization: `Bearer ${sign({ role: "admin" })}` } })
+        await authenticate(req, mockResponse(), mockNext())
+        expect((req as any).user.role).toBe("employee")
     })
 
     it("si falla la consulta a la base pasa el error (500), no responde 401", async () => {

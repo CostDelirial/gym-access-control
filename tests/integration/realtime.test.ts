@@ -190,12 +190,32 @@ describe("Eventos de usuarios", () => {
 
     it("al desactivar a un usuario se cierran sus sockets", async () => {
         const admin = await loginAs("admin")
-        const userSocket = await connectClient(await loginAs("user"))
+        const userToken = await loginAs("user")
+        const userSocket = await connectClient(userToken)
         const target = await UserModel.findOne({ email: "user@gym.test" }).lean()
 
         const disconnected = new Promise<string>((resolve) => userSocket.once("disconnect", resolve))
         await api().patch(`/api/v1/users/${target!._id}`).set(bearer(admin)).send({ status: false }).expect(200)
 
         expect(await disconnected).toBe("io server disconnect")
+        // Y no puede volver a conectarse con su token
+        await expect(connectClient(userToken)).rejects.toThrow("La cuenta no está activa")
+    })
+
+    it("al cambiar el rol se corta el socket y al reconectar recibe los eventos del rol nuevo", async () => {
+        const admin = await loginAs("admin")
+        const employeeToken = await loginAs("employee")
+        const before = await connectClient(employeeToken)
+        const target = await UserModel.findOne({ email: "employee@gym.test" }).lean()
+
+        const disconnected = new Promise<string>((resolve) => before.once("disconnect", resolve))
+        await api().patch(`/api/v1/users/${target!._id}`).set(bearer(admin)).send({ role: "admin" }).expect(200)
+        expect(await disconnected).toBe("io server disconnect")
+
+        // Mismo token, pero ahora entra a la sala de admin y recibe datos de socios
+        const after = await connectClient(employeeToken)
+        const created = waitFor(after, SOCKET_EVENTS.PARTNER_CREATED)
+        await api().post("/api/v1/partners").set(bearer(admin)).send(newPartner()).expect(201)
+        await created
     })
 })

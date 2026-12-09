@@ -3,7 +3,7 @@ import { Server, Socket } from "socket.io"
 
 import { env } from "../config/env"
 import { logger } from "../shared/utils/logger"
-import { authenticateToken, TokenRevokedError } from "../modules/auth/utils/access-token"
+import { authenticateToken, SessionError } from "../modules/auth/utils/access-token"
 import { AuthenticatedUserPayload } from "../modules/auth/interfaces/auth-request.interface"
 import { UserRole } from "../modules/users/interfaces/user.interface"
 
@@ -42,7 +42,7 @@ export const initSocket = (httpServer: HttpServer): Server => {
             (socket.data as SocketData).user = await authenticateToken(token)
             next()
         } catch (error) {
-            next(new Error(error instanceof TokenRevokedError ? error.message : "Incorrecto o expiro el token"))
+            next(new Error(error instanceof SessionError ? error.message : "Incorrecto o expiro el token"))
         }
     })
 
