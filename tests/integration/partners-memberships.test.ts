@@ -70,6 +70,28 @@ describe("/partners", () => {
         expect((await api().patch("/api/v1/partners/507f1f77bcf86cd799439011").set(bearer(admin)).send({ name: "Otro" })).status).toBe(404)
     })
 
+    it("GET /partners/:id devuelve el detalle (400 id inválido, 404 inexistente)", async () => {
+        const partner = await createPartner({ name: "Detalle" })
+        const res = await api().get(`/api/v1/partners/${partner._id}`).set(bearer(admin))
+        expect(res.status).toBe(200)
+        expect(res.body.data.name).toBe("Detalle")
+        expect((await api().get("/api/v1/partners/abc").set(bearer(admin))).status).toBe(400)
+        expect((await api().get("/api/v1/partners/507f1f77bcf86cd799439011").set(bearer(admin))).status).toBe(404)
+    })
+
+    it("DELETE elimina a un socio sin historial, pero no a uno con membresías (409)", async () => {
+        const nuevo = await createPartner()
+        expect((await api().delete(`/api/v1/partners/${nuevo._id}`).set(bearer(admin))).status).toBe(200)
+        expect((await api().get(`/api/v1/partners/${nuevo._id}`).set(bearer(admin))).status).toBe(404)
+
+        const cliente = await createPartner()
+        await buy(cliente._id, "daily").expect(201)
+        expect((await api().delete(`/api/v1/partners/${cliente._id}`).set(bearer(admin))).status).toBe(409)
+        expect((await api().get(`/api/v1/partners/${cliente._id}`).set(bearer(admin))).status).toBe(200)
+
+        expect((await api().delete("/api/v1/partners/507f1f77bcf86cd799439011").set(bearer(admin))).status).toBe(404)
+    })
+
     it("desactiva y reactiva un socio", async () => {
         const partner = await createPartner()
         const off = await api().patch(`/api/v1/partners/${partner._id}/deactivate`).set(bearer(admin))
@@ -150,11 +172,12 @@ describe("/memberships", () => {
         expect(detail.body.data.type).toBe("daily")
 
         const monthly = await api().get("/api/v1/memberships?type=monthly").set(bearer(admin))
-        expect(monthly.body.data.total).toBe(1)
+        expect(monthly.body.pagination.total).toBe(1)
 
+        // Mismo formato de paginación que /partners
         const byPartner = await api().get(`/api/v1/memberships?partnerId=${ana._id}&limit=1`).set(bearer(admin))
-        expect(byPartner.body.data).toMatchObject({ total: 2, limit: 1, totalPage: 2 })
-        expect(byPartner.body.data.data).toHaveLength(1)
+        expect(byPartner.body.pagination).toEqual({ total: 2, page: 1, limit: 1, totalPages: 2 })
+        expect(byPartner.body.data).toHaveLength(1)
     })
 
     it("cancela una membresía vigente, y no deja cancelarla dos veces", async () => {
@@ -166,6 +189,18 @@ describe("/memberships", () => {
         expect(cancel.body.data.status).toBe("cancelled")
 
         expect((await api().patch(`/api/v1/memberships/${m._id}/cancel`).set(bearer(admin))).status).toBe(409)
+    })
+
+    it("con membresías encadenadas solo se puede cancelar la más reciente", async () => {
+        const partner = await createPartner()
+        const first = (await buy(partner._id, "weekly")).body.data
+        const second = (await buy(partner._id, "weekly")).body.data
+
+        const blocked = await api().patch(`/api/v1/memberships/${first._id}/cancel`).set(bearer(admin))
+        expect(blocked.status).toBe(409)
+
+        await api().patch(`/api/v1/memberships/${second._id}/cancel`).set(bearer(admin)).expect(200)
+        await api().patch(`/api/v1/memberships/${first._id}/cancel`).set(bearer(admin)).expect(200)
     })
 
     it("una membresía cancelada no se toma en cuenta para encadenar la siguiente", async () => {

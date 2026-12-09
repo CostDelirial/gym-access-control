@@ -21,6 +21,13 @@ const envSchema = z.object({
 
     JWT_ACCESS_SECRET: z.string().min(32),
     JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
+
+    // Cada cuántos minutos se marcan como "expired" las membresías vencidas
+    MEMBERSHIP_EXPIRATION_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+
+    // Intentos de login permitidos por correo + IP dentro de la ventana
+    LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
+    LOGIN_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).default(15),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

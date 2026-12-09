@@ -8,6 +8,10 @@ const baseEnv = {
 
 export default defineConfig({
     test: {
+        // La caché de módulos en disco (activa por defecto en Vitest 5) se corrompe al
+        // editar archivos en este entorno: todas las suites fallan con
+        // "Cannot read properties of undefined (reading 'config')". Se desactiva.
+        fsModuleCache: false,
         restoreMocks: true,
         clearMocks: true,
         coverage: {

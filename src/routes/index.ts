@@ -5,6 +5,8 @@ import userRoutes from "../modules/users/routes/user.routes"
 import authRoutes from "../modules/auth/routes/auth.routes"
 import partnerRoutes from "../modules/partner/routes/partner.router"
 import membershipRoutes from "../modules/membership/routes/membership.routes"
+import attendanceRoutes from "../modules/attendance/routes/attendance.routes"
+import dashboardRoutes from "../modules/dashboard/routes/dashboard.routes"
 
 const router = Router()
 
@@ -39,5 +41,7 @@ router.use("/auth", authRoutes)
 router.use("/users", userRoutes)
 router.use("/partners", partnerRoutes)
 router.use("/memberships", membershipRoutes)
+router.use("/attendance", attendanceRoutes)
+router.use("/dashboard", dashboardRoutes)
 
 export default router;

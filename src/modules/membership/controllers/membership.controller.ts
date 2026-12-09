@@ -33,6 +33,20 @@ class MembershipController {
         }
     }
 
+    async getAccessStatus( req: Request, res: Response, next: NextFunction):Promise<void>{
+        try{
+            const { partnerId } = getByPartnerId.parse({partnerId: req.params.partnerId})
+            const access = await membershipService.getAccessStatus(partnerId)
+            res.status(200).json({
+                success: true,
+                message: access.hasAccess ? "El socio tiene acceso" : "El socio no tiene acceso",
+                data: access
+            })
+        }catch(error){
+            next(error)
+        }
+    }
+
     async getMemberships(req: Request, res: Response, next: NextFunction):Promise<void>{
         try{
             const { membershipId } = getMembershipByIdSchema.parse({membershipId: req.params.membershipId})
@@ -67,11 +81,17 @@ class MembershipController {
         try{
             const filters = getMembershipsSchema.parse(req.query)
 
-            const memberships = await membershipService.getAll(filters)
+            const result = await membershipService.getAll(filters)
             res.status(200).json({
                 success: true,
                 message: "listado de membresias",
-                data: memberships
+                data: result.data,
+                pagination: {
+                    total: result.total,
+                    page: filters.page,
+                    limit: filters.limit,
+                    totalPages: Math.ceil(result.total / filters.limit)
+                }
             })
         }catch(error){
             next(error)

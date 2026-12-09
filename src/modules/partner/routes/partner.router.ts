@@ -8,12 +8,13 @@ const router = Router()
 router.use(authenticate)
 
 router.get("/", authorize("admin"), partnerController.getPartners.bind(partnerController))
-//router.get("/:id", authorize("admin"), partnerController.getPartnerByuId.bind(partnerController))
+router.get("/:id", authorize("admin"), partnerController.getPartnerById.bind(partnerController))
 router.post("/", authorize("admin"),partnerController.createPartner.bind(partnerController))
 router.patch("/:id/activate", authorize("admin"), partnerController.activePartner.bind(partnerController))
 router.patch("/:id/deactivate", authorize("admin"), partnerController.desactivePartner.bind(partnerController))
 
 router.patch("/:id", authorize("admin"), partnerController.updatePartner.bind(partnerController))
+router.delete("/:id", authorize("admin"), partnerController.deletePartner.bind(partnerController))
 
 
 export default router

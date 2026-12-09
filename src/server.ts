@@ -3,6 +3,7 @@ import { env } from "./config/env"
 import { connectDatabase, disconnectDatabase } from "./config/database"
 import { logger } from "./shared/utils/logger"
 import { initSocket, closeSocket } from "./realtime/socket"
+import { startMembershipExpirationJob, stopMembershipExpirationJob } from "./jobs/membership-expiration.job"
 
 const bootstrap = async ():Promise<void> => {
   try{
@@ -15,6 +16,8 @@ const bootstrap = async ():Promise<void> => {
     })
     //tiempo real: Socket.IO comparte el mismo puerto que la API
     initSocket(server)
+    //marca como "expired" las membresías vencidas (al arrancar y periódicamente)
+    startMembershipExpirationJob(env.MEMBERSHIP_EXPIRATION_INTERVAL_MINUTES * 60 * 1000)
 
     //apagar servidor
     let isShuttingDown = false
@@ -24,6 +27,8 @@ const bootstrap = async ():Promise<void> => {
       isShuttingDown = true
 
       logger.info({signal}, "Se inicio el apagado")
+
+      stopMembershipExpirationJob()
 
       try{
         // Desconecta los sockets y cierra el servidor HTTP

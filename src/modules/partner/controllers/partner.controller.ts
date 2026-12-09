@@ -39,6 +39,32 @@ class PartnerController {
     }
  }
 
+ async getPartnerById(req: Request<{id: string}>, res: Response, next: NextFunction):Promise<void>{
+    try{
+        const partner = await partnerService.getPartnerById(req.params.id)
+        res.status(200).json({
+            success: true,
+            message: "Detalle del socio",
+            data: partner
+        })
+    }catch(error){
+        next(error)
+    }
+ }
+
+ async deletePartner(req: Request<{id: string}>, res: Response, next: NextFunction):Promise<void>{
+    try{
+        const partner = await partnerService.deletePartner(req.params.id)
+        res.status(200).json({
+            success: true,
+            message: "El socio fue eliminado correctamente",
+            data: partner
+        })
+    }catch(error){
+        next(error)
+    }
+ }
+
  async updatePartner(req: Request<{id: string}>, res: Response, next: NextFunction):Promise<void>{
     try{
         const id = req.params.id

@@ -61,6 +61,34 @@ describe("POST /auth/register y /auth/login", () => {
         expect(wrongPass.body.message).toBe(noUser.body.message)
     })
 
+    it("bloquea con 429 tras demasiados intentos fallidos para el mismo correo", async () => {
+        await api().post("/api/v1/auth/register").send(user)
+        const attempt = (email: string, password: string) =>
+            api().post("/api/v1/auth/login").send({ email, password })
+
+        // Límite por defecto: 10 intentos por correo + IP
+        for (let i = 0; i < 10; i++) {
+            expect((await attempt("ana@gym.test", "otraClave1")).status).toBe(401)
+        }
+        const blocked = await attempt("ana@gym.test", user.password)
+        expect(blocked.status).toBe(429)
+        expect(blocked.headers["retry-after"]).toBeDefined()
+
+        // El bloqueo no afecta a otro correo (usa su propio contador)
+        expect((await attempt("otro@gym.test", "otraClave1")).status).toBe(401)
+    })
+
+    it("un login correcto reinicia el contador de intentos", async () => {
+        await api().post("/api/v1/auth/register").send(user)
+        for (let i = 0; i < 9; i++) {
+            await api().post("/api/v1/auth/login").send({ email: user.email, password: "otraClave1" }).expect(401)
+        }
+        await api().post("/api/v1/auth/login").send({ email: user.email, password: user.password }).expect(200)
+        // Si no se hubiera reiniciado, este sería el intento 11 y respondería 429
+        await api().post("/api/v1/auth/login").send({ email: user.email, password: "otraClave1" }).expect(401)
+        await api().post("/api/v1/auth/login").send({ email: user.email, password: "otraClave1" }).expect(401)
+    })
+
     it("401 si el usuario está desactivado", async () => {
         await api().post("/api/v1/auth/register").send(user)
         await UserModel.updateOne({ email: "ana@gym.test" }, { status: false })

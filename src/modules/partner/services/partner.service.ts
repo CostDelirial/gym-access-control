@@ -3,6 +3,8 @@ import { CreatePartnerInput,PartnerFiltersInput,UpdatePartnerInput } from "../va
 import { AppError } from "../../../shared/errors/app-error"
 import mongoose from "mongoose"
 import { notify } from "../../../realtime/notifier"
+import { membershipRepository } from "../../membership/repositories/membership.repository"
+import { attendanceRepository } from "../../attendance/repositories/attendance.repository"
 import { SOCKET_EVENTS, AUDIENCES } from "../../../realtime/events"
 
 
@@ -90,6 +92,17 @@ class PartnerService {
         if(!mongoose.isValidObjectId(id)){
             throw new AppError("Id de socio invalido", 400)
         }
+        // Borrar a un socio con historial dejaría membresías y entradas huérfanas
+        // (y se perdería el registro de pagos): en ese caso se debe desactivar
+        const partnerId = new mongoose.Types.ObjectId(id)
+        const [hasMemberships, hasAttendance] = await Promise.all([
+            membershipRepository.existsForPartner(partnerId),
+            attendanceRepository.existsForPartner(partnerId),
+        ])
+        if(hasMemberships || hasAttendance){
+            throw new AppError("El socio tiene historial de membresías o entradas; desactívalo en lugar de eliminarlo", 409)
+        }
+
         const deletePartner = await partnerRepository.deleteById(id)
 
         if(!deletePartner){

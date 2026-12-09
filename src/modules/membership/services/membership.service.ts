@@ -3,12 +3,13 @@ import { Types } from 'mongoose'
 import { partnerRepository } from '../../partner/repositories/partner.repository'
 import { membershipRepository } from '../repositories/membership.repository'
 import { calculateMembershipDates } from '../utils/membership-dates'
-import { ICreateMembership } from '../interfaces/membership.interface'
+import { AccessDeniedReason, IAccessStatus, ICreateMembership } from '../interfaces/membership.interface'
 import { AppError } from '../../../shared/errors/app-error'
 import { CreateMembershipInput, GetMembershipsSchema } from "../validators/membership.validator"
 import { notify } from '../../../realtime/notifier'
 import { SOCKET_EVENTS, AUDIENCES } from '../../../realtime/events'
 
+const DAY_MS = 24 * 60 * 60 * 1000
 
 class MembershipService {
     async create(data: CreateMembershipInput) {
@@ -102,6 +103,13 @@ class MembershipService {
         if(membership.endDate <= new Date()){
             throw new AppError("No se puede cancelar una membresia vencida", 409)
         }
+
+        // Si hay otra membresía encadenada después de esta, cancelarla dejaría un hueco
+        // entre las fechas: se debe cancelar primero la más reciente
+        const latest = await membershipRepository.findLatestByPartner(membership.partnerId)
+        if(latest && latest._id.toString() !== membershipId){
+            throw new AppError("El socio tiene una membresía posterior; cancela primero la más reciente", 409)
+        }
         const cancelled = await membershipRepository.updateStatus(membershipId,"cancelled")
         if(cancelled){
             notify(SOCKET_EVENTS.MEMBERSHIP_UPDATED, cancelled, { roles: AUDIENCES.memberships })
@@ -111,6 +119,53 @@ class MembershipService {
 
     async getAll(filters: GetMembershipsSchema){
         return membershipRepository.findAll(filters)
+    }
+    //////////////////////////////////////////////////////////////////
+    /**
+     * ¿Puede entrar el socio en este momento? Se calcula por fechas, no por el campo status,
+     * para no depender de que el job de vencimiento ya haya corrido.
+     */
+    async getAccessStatus(partnerId: string, at: Date = new Date()): Promise<IAccessStatus>{
+        if(!Types.ObjectId.isValid(partnerId)){
+            throw new AppError("El ID del socio no es válido",400)
+        }
+
+        const partner = await partnerRepository.findById(partnerId)
+        if(!partner){
+            throw new AppError("El socio no existe", 404)
+        }
+
+        const objectId = new Types.ObjectId(partnerId)
+        const [current, latest] = await Promise.all([
+            membershipRepository.findCurrentByPartner(objectId, at),
+            membershipRepository.findLatestByPartner(objectId),
+        ])
+
+        // Hasta cuándo tiene pagado contando membresías encadenadas a futuro
+        const paidUntil = latest && latest.endDate > at ? latest.endDate : null
+
+        let reason: AccessDeniedReason | null = null
+        if(!partner.active) reason = "partner_inactive"
+        else if(!current) reason = paidUntil ? "membership_not_started" : "no_membership"
+
+        return {
+            partnerId,
+            partnerActive: partner.active,
+            hasAccess: reason === null,
+            reason,
+            currentMembership: current ?? null,
+            paidUntil,
+            daysLeft: paidUntil ? Math.ceil((paidUntil.getTime() - at.getTime()) / DAY_MS) : 0,
+        }
+    }
+    //////////////////////////////////////////////////////////////////
+    /** Marca como "expired" las membresías activas cuyo periodo terminó. Lo ejecuta el job periódico */
+    async expireOverdue(now: Date = new Date()){
+        const expired = await membershipRepository.expireOverdue(now)
+        if(expired.length > 0){
+            notify(SOCKET_EVENTS.MEMBERSHIPS_EXPIRED, { count: expired.length, memberships: expired }, { roles: AUDIENCES.memberships })
+        }
+        return expired.length
     }
 }
 export const membershipService = new MembershipService()

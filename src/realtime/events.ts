@@ -15,6 +15,11 @@ export const SOCKET_EVENTS = {
     MEMBERSHIP_CREATED: "membership:created",
     //////////////// Membresía modificada (p. ej. cancelada) → payload: membresía 
     MEMBERSHIP_UPDATED: "membership:updated",
+    //////////////// Membresías vencidas por el job automático → payload: { count, memberships: [{ _id, partnerId }] }
+    MEMBERSHIPS_EXPIRED: "membership:expired",
+
+    //////////////// Entrada registrada (permitida o negada) → payload: asistencia con datos del socio
+    ATTENDANCE_CREATED: "attendance:created",
 
     /////////////////// Usuario creado (también por /auth/register) → payload: usuario sin password
     USER_CREATED: "user:created",
@@ -32,4 +37,5 @@ export const AUDIENCES = {
     partners: ["admin"],
     memberships: ["admin"],
     users: ["admin"],
+    attendance: ["admin", "employee"],
 } as const satisfies Record<string, readonly UserRole[]>

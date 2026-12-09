@@ -12,9 +12,17 @@ vi.mock("../../../src/modules/partner/repositories/partner.repository", () => ({
         activePartner: vi.fn(),
     },
 }))
+vi.mock("../../../src/modules/membership/repositories/membership.repository", () => ({
+    membershipRepository: { existsForPartner: vi.fn(async () => false) },
+}))
+vi.mock("../../../src/modules/attendance/repositories/attendance.repository", () => ({
+    attendanceRepository: { existsForPartner: vi.fn(async () => false) },
+}))
 
 import { partnerService } from "../../../src/modules/partner/services/partner.service"
 import { partnerRepository } from "../../../src/modules/partner/repositories/partner.repository"
+import { membershipRepository } from "../../../src/modules/membership/repositories/membership.repository"
+import { attendanceRepository } from "../../../src/modules/attendance/repositories/attendance.repository"
 
 const repo = vi.mocked(partnerRepository)
 const ID = new Types.ObjectId().toString()
@@ -96,6 +104,29 @@ describe("partnerService activar / desactivar / consultar", () => {
     it("getPartnerById solo lee: nunca borra", async () => {
         repo.findById.mockResolvedValue({ _id: ID } as any)
         await partnerService.getPartnerById(ID)
+        expect(repo.deleteById).not.toHaveBeenCalled()
+    })
+})
+
+
+describe("partnerService.deletePartner", () => {
+    it("elimina a un socio sin historial", async () => {
+        vi.mocked(membershipRepository.existsForPartner).mockResolvedValue(false)
+        vi.mocked(attendanceRepository.existsForPartner).mockResolvedValue(false)
+        repo.deleteById.mockResolvedValue({ _id: new Types.ObjectId(ID) } as any)
+
+        await partnerService.deletePartner(ID)
+        expect(repo.deleteById).toHaveBeenCalledWith(ID)
+    })
+
+    it.each([
+        ["membresías", true, false],
+        ["entradas", false, true],
+    ])("409 si tiene historial de %s", async (_label, memberships, attendance) => {
+        vi.mocked(membershipRepository.existsForPartner).mockResolvedValue(memberships)
+        vi.mocked(attendanceRepository.existsForPartner).mockResolvedValue(attendance)
+
+        await expect(partnerService.deletePartner(ID)).rejects.toMatchObject({ statusCode: 409 })
         expect(repo.deleteById).not.toHaveBeenCalled()
     })
 })
