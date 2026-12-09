@@ -16,14 +16,8 @@ export const loginRateLimiter = createRateLimiter({
     resetOnSuccess: true,
 })
 
-// Evita la creación masiva de cuentas desde una misma IP
-export const registerRateLimiter = createRateLimiter({
-    windowMs: WINDOW_MS,
-    max: env.LOGIN_RATE_LIMIT_MAX,
-    message: "Demasiados registros desde esta red, intenta más tarde",
-})
-
-router.post("/register", registerRateLimiter, (req, res, next) => authControler.register(req,res,next))
+// No hay registro público: el primer admin se crea al arrancar (ver bootstrap/initial-admin.ts)
+// y los demás usuarios los da de alta un admin o employee en POST /users
 
 router.post("/login", loginRateLimiter, (req, res, next) => authControler.login(req,res,next))
 

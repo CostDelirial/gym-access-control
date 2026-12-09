@@ -2,7 +2,7 @@ import { beforeAll, afterAll, beforeEach } from "vitest"
 import mongoose from "mongoose"
 import { env } from "../../src/config/env"
 import { connectDatabase, disconnectDatabase } from "../../src/config/database"
-import { loginRateLimiter, registerRateLimiter } from "../../src/modules/auth/routes/auth.routes"
+import { loginRateLimiter } from "../../src/modules/auth/routes/auth.routes"
 
 // Protección: estas pruebas BORRAN datos. Nunca deben correr contra la base real.
 const dbName = new URL(env.MONGO_URI).pathname.slice(1)
@@ -19,7 +19,6 @@ beforeAll(async () => {
 beforeEach(async () => {
     // Los contadores de intentos viven en memoria: cada prueba empieza limpia
     loginRateLimiter.reset()
-    registerRateLimiter.reset()
     const collections = await mongoose.connection.db!.collections()
     await Promise.all(collections.map((collection) => collection.deleteMany({})))
 })

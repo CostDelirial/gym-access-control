@@ -3,12 +3,15 @@ import { env } from "./config/env"
 import { connectDatabase, disconnectDatabase } from "./config/database"
 import { logger } from "./shared/utils/logger"
 import { initSocket, closeSocket } from "./realtime/socket"
+import { ensureInitialAdmin } from "./bootstrap/initial-admin"
 import { startMembershipExpirationJob, stopMembershipExpirationJob } from "./jobs/membership-expiration.job"
 
 const bootstrap = async ():Promise<void> => {
   try{
     //conectar MongoDB
     await connectDatabase()
+    //primer arranque: crea el admin inicial si no existe ninguno
+    await ensureInitialAdmin()
     //iniciar express
     const server = app.listen(env.PORT, () => {
       logger.info({ port: env.PORT,environment: env.NODE_ENV},`servidor escuchando en puerto: ${env.PORT}`

@@ -6,12 +6,10 @@ const baseEnv = {
     JWT_ACCESS_EXPIRES_IN: "15m",
 }
 
+// Ejecutar con los scripts de npm (pasan por scripts/vitest.cjs): en Windows corrigen la
+// letra de unidad en minúscula ("c:\...") que hace fallar a Vitest
 export default defineConfig({
     test: {
-        // La caché de módulos en disco (activa por defecto en Vitest 5) se corrompe al
-        // editar archivos en este entorno: todas las suites fallan con
-        // "Cannot read properties of undefined (reading 'config')". Se desactiva.
-        fsModuleCache: false,
         restoreMocks: true,
         clearMocks: true,
         coverage: {

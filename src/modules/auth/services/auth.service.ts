@@ -2,10 +2,9 @@ import jwt, { SignOptions } from "jsonwebtoken"
 
 import { env } from "../../../config/env"
 import { userRepository } from "../../users/repositories/user.repository"
-import { userService } from "../../users/services/user.service"
 import { DataHasher } from "../../../shared/utils/hasher"
 
-import { AuthResponse, AuthenticatedUser, LoginInput, RegisterInput } from "../interfaces/auth.interface"
+import { AuthResponse, AuthenticatedUser, LoginInput } from "../interfaces/auth.interface"
 import { AppError } from "../../../shared/errors/app-error"
 
 // Hash bcrypt válido (cost 10) usado cuando el usuario no existe
@@ -26,21 +25,6 @@ const buildAuthResponse = ( user: AuthenticatedUser): AuthResponse => ({
 })
 
 class AuthService {
-    async register(input: RegisterInput): Promise<AuthResponse> {
-        const createdUser = await userService.createUser({
-            name: input.name,
-            email: input.email.toLowerCase(),
-            password: input.password,
-        })
-        const user: AuthenticatedUser = {
-            id: createdUser._id.toString(),
-            name: createdUser.name,
-            email: createdUser.email,
-            role: createdUser.role,
-        }
-        return buildAuthResponse(user)
-    }
-
     async login(input: LoginInput): Promise<AuthResponse> {
         const email = input.email.toLowerCase()
 

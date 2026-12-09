@@ -34,6 +34,9 @@ export interface IPartnerFilters {
     limit?: number
 }
 
+/** Lo que ve recepción al buscar: sin correo ni datos internos */
+export type IPartnerSearchResult = Pick<IPartner, "_id" | "name" | "lastName" | "phone" | "photoUrl" | "active" | "fingerprintStatus">
+
 export interface IPartner {
     _id: Types.ObjectId
     zkUserId: number | null

@@ -8,11 +8,11 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --project unit",
-    "test:watch": "vitest --project unit",
-    "test:integration": "vitest run --project integration",
-    "test:all": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test": "node scripts/vitest.cjs run --project unit",
+    "test:watch": "node scripts/vitest.cjs --project unit",
+    "test:integration": "node scripts/vitest.cjs run --project integration",
+    "test:all": "node scripts/vitest.cjs run",
+    "test:coverage": "node scripts/vitest.cjs run --coverage"
   },
   "keywords": [],
   "type": "commonjs",

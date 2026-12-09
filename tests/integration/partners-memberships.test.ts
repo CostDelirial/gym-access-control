@@ -70,6 +70,37 @@ describe("/partners", () => {
         expect((await api().patch("/api/v1/partners/507f1f77bcf86cd799439011").set(bearer(admin)).send({ name: "Otro" })).status).toBe(404)
     })
 
+    it("GET /partners/search busca por varias palabras y por teléfono, sin exponer el correo", async () => {
+        await createPartner({ name: "Juan", lastName: "Pérez López", phone: "5511111111", email: "juan@mail.com" })
+        await createPartner({ name: "Juana", lastName: "Martínez", phone: "5522222222" })
+        const pedro = await createPartner({ name: "Pedro", lastName: "Pérez", phone: "5533333333" })
+        await api().patch(`/api/v1/partners/${pedro._id}/deactivate`).set(bearer(admin)).expect(200)
+
+        const employee = await loginAs("employee")
+        const search = (query: string, token = employee) =>
+            api().get(`/api/v1/partners/search?${query}`).set(bearer(token))
+
+        const juanPerez = await search("q=juan%20per")
+        expect(juanPerez.status).toBe(200)
+        expect(juanPerez.body.data.map((p: any) => p.name)).toEqual(["Juan"])
+        expect(juanPerez.body.data[0]).not.toHaveProperty("email")
+        expect(juanPerez.body.data[0]).toMatchObject({ lastName: "Pérez López", phone: "5511111111", active: true })
+
+        expect((await search("q=juan")).body.data.map((p: any) => p.name)).toEqual(["Juan", "Juana"])
+        // Sin acentos encuentra con acentos, y al revés
+        expect((await search("q=perez")).body.data.map((p: any) => p.name)).toEqual(["Juan", "Pedro"])
+        expect((await search("q=mart%C3%ADnez")).body.data.map((p: any) => p.name)).toEqual(["Juana"])
+        expect((await search("q=33333")).body.data.map((p: any) => p.name)).toEqual(["Pedro"])
+        expect((await search("q=PÉREZ&active=true")).body.data.map((p: any) => p.name)).toEqual(["Juan"])
+        expect((await search("q=juan&limit=1")).body.data).toHaveLength(1)
+        // Los caracteres especiales se buscan como texto
+        expect((await search(`q=${encodeURIComponent(".*")}`)).body.data).toHaveLength(0)
+
+        expect((await search("q=j")).status).toBe(400)
+        expect((await search("q=juan", admin)).status).toBe(200)
+        expect((await search("q=juan", await loginAs("user"))).status).toBe(403)
+    })
+
     it("GET /partners/:id devuelve el detalle (400 id inválido, 404 inexistente)", async () => {
         const partner = await createPartner({ name: "Detalle" })
         const res = await api().get(`/api/v1/partners/${partner._id}`).set(bearer(admin))

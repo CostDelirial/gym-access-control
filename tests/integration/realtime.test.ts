@@ -129,11 +129,12 @@ describe("Eventos de socios y membresías", () => {
 })
 
 describe("Eventos de usuarios", () => {
-    it("los admins ven altas de usuarios (también por /auth/register) sin password", async () => {
-        const socket = await connectClient(await loginAs("admin"))
+    it("los admins ven altas de usuarios sin password", async () => {
+        const admin = await loginAs("admin")
+        const socket = await connectClient(admin)
 
         const created = waitFor(socket, SOCKET_EVENTS.USER_CREATED)
-        await api().post("/api/v1/auth/register").send({ name: "Nuevo", email: "nuevo@gym.test", password: "12345678" })
+        await api().post("/api/v1/users").set(bearer(admin)).send({ name: "Nuevo", email: "nuevo@gym.test", password: "Secreta123!" }).expect(201)
         const user = await created
 
         expect(user).toMatchObject({ email: "nuevo@gym.test", role: "user" })

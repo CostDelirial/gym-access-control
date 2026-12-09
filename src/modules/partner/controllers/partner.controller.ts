@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express"
 import { partnerService } from "../services/partner.service"
 
-import { createdPartnerSchema,updatePartnerSchema, partnerFiltersSchema } from "../validators/partner.validator"
+import { createdPartnerSchema,updatePartnerSchema, partnerFiltersSchema, partnerSearchSchema } from "../validators/partner.validator"
 import { AppError } from "../../../shared/errors/app-error"
 
 class PartnerController {
@@ -33,6 +33,20 @@ class PartnerController {
                 limit: filters.limit,
                 totalPages: Math.ceil(result.total / filters.limit)
             }
+        })
+    }catch(error){
+        next(error)
+    }
+ }
+
+ async searchPartners(req: Request, res: Response, next: NextFunction):Promise<void>{
+    try{
+        const filters = partnerSearchSchema.parse(req.query)
+        const partners = await partnerService.searchPartners(filters)
+        res.status(200).json({
+            success: true,
+            message: "Resultados de la búsqueda",
+            data: partners
         })
     }catch(error){
         next(error)

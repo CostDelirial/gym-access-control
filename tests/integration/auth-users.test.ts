@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest"
 import { api, loginAs, bearer, PASSWORD } from "./helpers"
 import UserModel from "../../src/modules/users/models/user.model"
+import { userService } from "../../src/modules/users/services/user.service"
+import { ensureInitialAdmin } from "../../src/bootstrap/initial-admin"
 
 describe("Salud del servidor", () => {
     it("GET /health/live y /health/ready responden OK con la base conectada", async () => {
@@ -17,14 +19,19 @@ describe("Salud del servidor", () => {
     })
 })
 
-describe("POST /auth/register y /auth/login", () => {
+describe("POST /auth/login", () => {
     const user = { name: "Ana Torres", email: "Ana@Gym.test", password: "12345678" }
+    // Sin registro público: los usuarios se crean desde el servicio (como lo hace POST /users)
+    const createUser = () => userService.createUser(user)
 
-    it("registra, guarda la contraseña cifrada y permite iniciar sesión", async () => {
-        const register = await api().post("/api/v1/auth/register").send(user)
-        expect(register.status).toBe(201)
-        expect(register.body.data.user).toMatchObject({ email: "ana@gym.test", role: "user" })
-        expect(register.body.data.accessToken).toEqual(expect.any(String))
+    it("ya no existe el registro público (404)", async () => {
+        const res = await api().post("/api/v1/auth/register").send(user)
+        expect(res.status).toBe(404)
+        expect(await UserModel.countDocuments()).toBe(0)
+    })
+
+    it("guarda la contraseña cifrada y permite iniciar sesión", async () => {
+        await createUser()
 
         const stored = await UserModel.findOne({ email: "ana@gym.test" }).select("+password").lean()
         expect(stored!.password).not.toBe(user.password)
@@ -32,28 +39,18 @@ describe("POST /auth/register y /auth/login", () => {
 
         const login = await api().post("/api/v1/auth/login").send({ email: "ana@gym.test", password: user.password })
         expect(login.status).toBe(200)
+        expect(login.body.data.accessToken).toEqual(expect.any(String))
         expect(login.body.data.user).not.toHaveProperty("password")
     })
 
-    it("409 al registrar un correo repetido", async () => {
-        await api().post("/api/v1/auth/register").send(user)
-        const res = await api().post("/api/v1/auth/register").send(user)
-        expect(res.status).toBe(409)
-    })
-
     it("400 con detalle por campo si los datos son inválidos", async () => {
-        const res = await api().post("/api/v1/auth/register").send({ name: "A", email: "x", password: "1" })
+        const res = await api().post("/api/v1/auth/login").send({ email: "x", password: "1" })
         expect(res.status).toBe(400)
-        expect(res.body.errors.map((e: any) => e.field).sort()).toEqual(["email", "name", "password"])
-    })
-
-    it("no permite registrarse como admin", async () => {
-        const res = await api().post("/api/v1/auth/register").send({ ...user, role: "admin" })
-        expect(res.status).toBe(400)
+        expect(res.body.errors.map((e: any) => e.field).sort()).toEqual(["email", "password"])
     })
 
     it("401 con contraseña incorrecta o correo inexistente, con el mismo mensaje", async () => {
-        await api().post("/api/v1/auth/register").send(user)
+        await createUser()
         const wrongPass = await api().post("/api/v1/auth/login").send({ email: "ana@gym.test", password: "otraClave1" })
         const noUser = await api().post("/api/v1/auth/login").send({ email: "nadie@gym.test", password: "otraClave1" })
         expect(wrongPass.status).toBe(401)
@@ -62,7 +59,7 @@ describe("POST /auth/register y /auth/login", () => {
     })
 
     it("bloquea con 429 tras demasiados intentos fallidos para el mismo correo", async () => {
-        await api().post("/api/v1/auth/register").send(user)
+        await createUser()
         const attempt = (email: string, password: string) =>
             api().post("/api/v1/auth/login").send({ email, password })
 
@@ -79,7 +76,7 @@ describe("POST /auth/register y /auth/login", () => {
     })
 
     it("un login correcto reinicia el contador de intentos", async () => {
-        await api().post("/api/v1/auth/register").send(user)
+        await createUser()
         for (let i = 0; i < 9; i++) {
             await api().post("/api/v1/auth/login").send({ email: user.email, password: "otraClave1" }).expect(401)
         }
@@ -90,7 +87,7 @@ describe("POST /auth/register y /auth/login", () => {
     })
 
     it("401 si el usuario está desactivado", async () => {
-        await api().post("/api/v1/auth/register").send(user)
+        await createUser()
         await UserModel.updateOne({ email: "ana@gym.test" }, { status: false })
         const res = await api().post("/api/v1/auth/login").send({ email: "ana@gym.test", password: user.password })
         expect(res.status).toBe(401)
@@ -163,5 +160,43 @@ describe("/users", () => {
         expect(res.body.data.role).toBe("employee")
 
         expect((await api().patch("/api/v1/users/123").set(bearer(token)).send({ role: "employee" })).status).toBe(400)
+    })
+})
+
+
+describe("Admin inicial (primer arranque)", () => {
+    const config = {
+        INITIAL_ADMIN_NAME: "Dueño del gym",
+        INITIAL_ADMIN_EMAIL: "Dueno@Gym.test",
+        INITIAL_ADMIN_PASSWORD: "ClaveInicial1!",
+    }
+
+    it("crea el admin si no existe ninguno, y ese admin puede entrar", async () => {
+        expect(await ensureInitialAdmin(config)).toBe("created")
+
+        const admin = await UserModel.findOne({ email: "dueno@gym.test" }).select("+password").lean()
+        expect(admin).toMatchObject({ role: "admin", status: true })
+        expect(admin!.password).not.toBe(config.INITIAL_ADMIN_PASSWORD)
+
+        const login = await api().post("/api/v1/auth/login").send({ email: "dueno@gym.test", password: "ClaveInicial1!" })
+        expect(login.status).toBe(200)
+        expect(login.body.data.user.role).toBe("admin")
+    })
+
+    it("no hace nada en los siguientes arranques", async () => {
+        await ensureInitialAdmin(config)
+        expect(await ensureInitialAdmin({ ...config, INITIAL_ADMIN_EMAIL: "otro@gym.test" })).toBe("exists")
+        expect(await UserModel.countDocuments({ role: "admin" })).toBe(1)
+    })
+
+    it("si ya hay un admin no exige las variables", async () => {
+        await loginAs("admin")
+        expect(await ensureInitialAdmin({})).toBe("exists")
+    })
+
+    it("falla con un mensaje claro si no hay admin ni datos para crearlo", async () => {
+        await loginAs("employee")
+        await expect(ensureInitialAdmin({ INITIAL_ADMIN_EMAIL: "a@gym.test" })).rejects.toThrow("INITIAL_ADMIN_PASSWORD")
+        expect(await UserModel.countDocuments({ role: "admin" })).toBe(0)
     })
 })

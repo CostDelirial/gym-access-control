@@ -1,5 +1,5 @@
 import { partnerRepository } from "../repositories/partner.repository"
-import { CreatePartnerInput,PartnerFiltersInput,UpdatePartnerInput } from "../validators/partner.validator" 
+import { CreatePartnerInput,PartnerFiltersInput,PartnerSearchInput,UpdatePartnerInput } from "../validators/partner.validator" 
 import { AppError } from "../../../shared/errors/app-error"
 import mongoose from "mongoose"
 import { notify } from "../../../realtime/notifier"
@@ -35,6 +35,10 @@ class PartnerService {
     ///////////////////////////////////////////////////////////
     async getParners(filters: PartnerFiltersInput){
         return partnerRepository.findAll(filters)
+    }
+    /////////////////////////////////////////////////////////
+    async searchPartners(filters: PartnerSearchInput){
+        return partnerRepository.search(filters)
     }
     /////////////////////////////////////////////////////////
     async getPartnerById(id: string){

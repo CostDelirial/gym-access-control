@@ -1,24 +1,12 @@
 import { describe, it, expect } from "vitest"
-import { loginSchema, registerSchema } from "../../../src/modules/auth/validators/auth.validator"
+import { loginSchema } from "../../../src/modules/auth/validators/auth.validator"
 import { createMembershipSchema, getMembershipsSchema } from "../../../src/modules/membership/validators/membership.validator"
-import { createdPartnerSchema, updatePartnerSchema, partnerFiltersSchema } from "../../../src/modules/partner/validators/partner.validator"
+import { createdPartnerSchema, updatePartnerSchema, partnerFiltersSchema, partnerSearchSchema } from "../../../src/modules/partner/validators/partner.validator"
 import { createUserSchema, updateMyProfileSchema, userIdSchema } from "../../../src/modules/users/validators/user.validator"
 
 const VALID_ID = "507f1f77bcf86cd799439011"
 
 describe("auth validators", () => {
-    it("register acepta datos válidos", () => {
-        expect(registerSchema.safeParse({ name: "Ana", email: "ana@mail.com", password: "12345678" }).success).toBe(true)
-    })
-
-    it("register rechaza un correo inválido", () => {
-        expect(registerSchema.safeParse({ name: "Ana", email: "no-es-correo", password: "12345678" }).success).toBe(false)
-    })
-
-    it("register rechaza campos extra (como role)", () => {
-        expect(registerSchema.safeParse({ name: "Ana", email: "ana@mail.com", password: "12345678", role: "admin" }).success).toBe(false)
-    })
-
     it("login rechaza contraseñas cortas", () => {
         expect(loginSchema.safeParse({ email: "ana@mail.com", password: "123" }).success).toBe(false)
     })
@@ -90,5 +78,15 @@ describe("user validators", () => {
     it("userIdSchema valida ObjectId", () => {
         expect(userIdSchema.safeParse({ id: VALID_ID }).success).toBe(true)
         expect(userIdSchema.safeParse({ id: "123" }).success).toBe(false)
+    })
+})
+
+
+describe("partnerSearchSchema", () => {
+    it("exige al menos 2 caracteres y limita los resultados a 20", () => {
+        expect(partnerSearchSchema.safeParse({ q: " a " }).success).toBe(false)
+        expect(partnerSearchSchema.safeParse({ q: "ju", limit: "50" }).success).toBe(false)
+        expect(partnerSearchSchema.parse({ q: " juan " })).toEqual({ q: "juan", limit: 10, active: undefined })
+        expect(partnerSearchSchema.parse({ q: "juan", active: "true" }).active).toBe(true)
     })
 })

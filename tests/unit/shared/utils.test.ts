@@ -56,3 +56,21 @@ describe("DataHasher", () => {
         expect(await DataHasher.comparePassword("x", "no-es-un-hash")).toBe(false)
     })
 })
+
+import { accentInsensitiveRegex } from "../../../src/shared/utils/escape-regex"
+
+describe("accentInsensitiveRegex", () => {
+    const matches = (query: string, text: string) => new RegExp(accentInsensitiveRegex(query), "i").test(text)
+
+    it("ignora acentos en ambos sentidos y la ñ", () => {
+        expect(matches("perez", "Pérez")).toBe(true)
+        expect(matches("PÉREZ", "Perez")).toBe(true)
+        expect(matches("nunez", "Núñez")).toBe(true)
+        expect(matches("jose", "Juan")).toBe(false)
+    })
+
+    it("sigue escapando caracteres especiales", () => {
+        expect(matches(".*", "cualquier cosa")).toBe(false)
+        expect(matches("a.b", "a.b")).toBe(true)
+    })
+})

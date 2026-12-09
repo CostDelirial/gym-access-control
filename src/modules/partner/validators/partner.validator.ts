@@ -30,6 +30,15 @@ export const partnerFiltersSchema = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(10)
 }).strict()
 
+// Búsqueda rápida para recepción: "juan per" encuentra a Juan Pérez; también por teléfono
+export const partnerSearchSchema = z.object({
+    q: z.string().trim().min(2, "Escribe al menos 2 caracteres para buscar").max(100),
+    active: z.enum(["true","false"])
+    .optional()
+    .transform((value) => value === undefined ? undefined : value === "true"),
+    limit: z.coerce.number().int().min(1).max(20).default(10)
+}).strict()
+
 export const partnerActiveStatusSchema = z.object({
     active: z.enum(["true","false"])
     .transform((value) => {
@@ -43,5 +52,6 @@ export const getByPartnerId = z.object({
 export type CreatePartnerInput = z.infer<typeof createdPartnerSchema>
 export type UpdatePartnerInput = z.infer<typeof updatePartnerSchema>
 export type PartnerFiltersInput = z.infer<typeof partnerFiltersSchema>
+export type PartnerSearchInput = z.infer<typeof partnerSearchSchema>
 export type PartnerActiveStatusInput = z.infer<typeof partnerActiveStatusSchema>
 export type GetByPartnerId = z.infer<typeof getByPartnerId>

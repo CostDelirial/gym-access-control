@@ -10,6 +10,10 @@ class UserRepository {
         return UserModel.findById(id).select("-password").lean();
     }
 
+    async existsByRole(role: IUser["role"]){
+        return (await UserModel.exists({ role })) !== null
+    }
+
     async findByEmail(email: string ){
         return UserModel.findOne({email}).select("+password").lean()
     }

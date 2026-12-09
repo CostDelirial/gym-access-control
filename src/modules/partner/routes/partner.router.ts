@@ -8,6 +8,8 @@ const router = Router()
 router.use(authenticate)
 
 router.get("/", authorize("admin"), partnerController.getPartners.bind(partnerController))
+// Búsqueda para recepción. Debe ir ANTES de "/:id" para que "search" no se tome como id
+router.get("/search", authorize("admin", "employee"), partnerController.searchPartners.bind(partnerController))
 router.get("/:id", authorize("admin"), partnerController.getPartnerById.bind(partnerController))
 router.post("/", authorize("admin"),partnerController.createPartner.bind(partnerController))
 router.patch("/:id/activate", authorize("admin"), partnerController.activePartner.bind(partnerController))

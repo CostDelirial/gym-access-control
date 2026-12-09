@@ -21,7 +21,7 @@ export const SOCKET_EVENTS = {
     //////////////// Entrada registrada (permitida o negada) → payload: asistencia con datos del socio
     ATTENDANCE_CREATED: "attendance:created",
 
-    /////////////////// Usuario creado (también por /auth/register) → payload: usuario sin password
+    /////////////////// Usuario creado (POST /users o admin inicial) → payload: usuario sin password
     USER_CREATED: "user:created",
     /////////////////// Usuario editado (por un admin o por él mismo en /me) → payload: usuario sin password 
     USER_UPDATED: "user:updated",

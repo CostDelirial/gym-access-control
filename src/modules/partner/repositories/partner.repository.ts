@@ -1,7 +1,7 @@
 import { PartnerModel } from "../models/partner.model"
-import { IPartner, IPartnerFilters } from "../interfaces/partner.interface"
-import { CreatePartnerInput,UpdatePartnerInput } from "../validators/partner.validator"
-import { escapeRegex } from "../../../shared/utils/escape-regex"
+import { IPartner, IPartnerFilters, IPartnerSearchResult } from "../interfaces/partner.interface"
+import { CreatePartnerInput, PartnerSearchInput, UpdatePartnerInput } from "../validators/partner.validator"
+import { accentInsensitiveRegex, escapeRegex } from "../../../shared/utils/escape-regex"
 
 class PartnerRepository {
     async create(data: CreatePartnerInput): Promise<IPartner>{
@@ -38,6 +38,28 @@ class PartnerRepository {
         ])
 
         return { data, total}
+    }
+
+    /** Cada palabra debe aparecer en el nombre, apellidos o teléfono (en cualquier orden, sin importar acentos) */
+    async search({ q, active, limit }: PartnerSearchInput): Promise<IPartnerSearchResult[]>{
+        const terms = q.split(/\s+/).filter(Boolean).slice(0, 5)
+        const query: Record<string, unknown> = {
+            $and: terms.map((term) => {
+                const pattern = accentInsensitiveRegex(term)
+                return { $or: [
+                    { name: { $regex: pattern, $options: "i" } },
+                    { lastName: { $regex: pattern, $options: "i" } },
+                    { phone: { $regex: escapeRegex(term) } },
+                ] }
+            }),
+        }
+        if(active !== undefined) query.active = active
+
+        return PartnerModel.find(query)
+            .select({ name: 1, lastName: 1, phone: 1, photoUrl: 1, active: 1, fingerprintStatus: 1 })
+            .sort({ name: 1, lastName: 1 })
+            .limit(limit)
+            .lean<IPartnerSearchResult[]>()
     }
 
     async findById(id: string): Promise<IPartner | null> {

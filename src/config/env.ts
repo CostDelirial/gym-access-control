@@ -28,6 +28,15 @@ const envSchema = z.object({
     // Intentos de login permitidos por correo + IP dentro de la ventana
     LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
     LOGIN_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).default(15),
+
+    // Admin que se crea SOLO si la base no tiene ningún admin (primer arranque).
+    // Después de crearlo se pueden borrar del .env
+    INITIAL_ADMIN_NAME: z.string().trim().min(2).max(80).optional(),
+    INITIAL_ADMIN_EMAIL: z.string().trim().email().max(200).optional(),
+    // Misma política que POST /users
+    INITIAL_ADMIN_PASSWORD: z.string().min(8).max(72)
+        .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/, "Debe tener mayúscula, minúscula, número y un carácter especial (@$!%*?&)")
+        .optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
