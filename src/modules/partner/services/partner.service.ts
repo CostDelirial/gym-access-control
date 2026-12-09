@@ -6,6 +6,11 @@ import { notify } from "../../../realtime/notifier"
 import { membershipRepository } from "../../membership/repositories/membership.repository"
 import { membershipService } from "../../membership/services/membership.service"
 import { logger } from "../../../shared/utils/logger"
+import { auditService } from "../../audit/services/audit.service"
+import { computeChanges } from "../../audit/utils/audit-diff"
+
+/** Campos editables de un socio que se comparan en la auditoría */
+const PARTNER_AUDIT_FIELDS = ["name", "lastName", "phone", "email", "photoUrl"] as const
 import { attendanceRepository } from "../../attendance/repositories/attendance.repository"
 import { SOCKET_EVENTS, AUDIENCES } from "../../../realtime/events"
 
@@ -15,6 +20,7 @@ class PartnerService {
         async createPartner(data: CreatePartnerInput){
             const partner = await this.insertPartner(data)
             notify(SOCKET_EVENTS.PARTNER_CREATED, partner, { roles: AUDIENCES.partners })
+            await auditService.record({ action: "partner.created", entity: "partner", entityId: partner._id.toString(), snapshot: partner })
             return partner
         }
     ////////////////////////////////////////////////////////// Socio nuevo que paga su primera membresía en el mismo momento.
@@ -36,6 +42,12 @@ class PartnerService {
 
             notify(SOCKET_EVENTS.PARTNER_CREATED, partner, { roles: AUDIENCES.partners })
             notify(SOCKET_EVENTS.MEMBERSHIP_CREATED, membership, { roles: AUDIENCES.memberships })
+            await auditService.recordMany([
+                { action: "partner.created", entity: "partner", entityId: partner._id.toString(), snapshot: partner,
+                  metadata: { membershipId: membership._id.toString() } },
+                { action: "membership.created", entity: "membership", entityId: membership._id.toString(), snapshot: membership,
+                  metadata: { partnerId: partner._id.toString() } },
+            ])
             return { partner, membership }
         }
     ////////////////////////////////////////////////////////// Normaliza el correo, verifica que no se repita y guarda al socio (sin avisar) 
@@ -114,6 +126,10 @@ class PartnerService {
             throw new AppError("El socio no se encuentra", 404)
         }
         notify(SOCKET_EVENTS.PARTNER_UPDATED, updatePartner, { roles: AUDIENCES.partners })
+        const changes = computeChanges(partner as unknown as Record<string, unknown>, updatePartner as unknown as Record<string, unknown>, PARTNER_AUDIT_FIELDS)
+        if(changes){
+            await auditService.record({ action: "partner.updated", entity: "partner", entityId: id, changes })
+        }
         return updatePartner
     }
 
@@ -139,31 +155,40 @@ class PartnerService {
             throw new AppError("Socio no encontrado", 404)
         }
         notify(SOCKET_EVENTS.PARTNER_DELETED, { _id: deletePartner._id }, { roles: AUDIENCES.partners })
+        await auditService.record({ action: "partner.deleted", entity: "partner", entityId: id, snapshot: deletePartner })
         return deletePartner
     }
     ////////////////////////////////////////////////////////
     async desactivePartner(id: string){
-        if(!mongoose.isValidObjectId(id)){
-            throw new AppError("Id de socio invalido", 400)
-        }
-
-        const partner = await partnerRepository.activePartner(id, false)
-        if(!partner){
-            throw new AppError("Socio no encontrado", 404)
-        }
-        notify(SOCKET_EVENTS.PARTNER_UPDATED, partner, { roles: AUDIENCES.partners })
-        return partner
+        return this.setActive(id, false)
     }
 
     async activatePartner(id: string){
+        return this.setActive(id, true)
+    }
+
+    private async setActive(id: string, active: boolean){
         if(!mongoose.isValidObjectId(id)){
             throw new AppError("Id de socio invalido", 400)
         }
-        const partner = await partnerRepository.activePartner(id, true)
+        const before = await partnerRepository.findById(id)
+        if(!before){
+            throw new AppError("Socio no encontrado", 404)
+        }
+        const partner = await partnerRepository.activePartner(id, active)
         if(!partner){
             throw new AppError("Socio no encontrado", 404)
         }
         notify(SOCKET_EVENTS.PARTNER_UPDATED, partner, { roles: AUDIENCES.partners })
+        // Solo se audita si de verdad cambió (activar a uno ya activo no es un cambio)
+        if(before.active !== active){
+            await auditService.record({
+                action: active ? "partner.activated" : "partner.deactivated",
+                entity: "partner",
+                entityId: id,
+                changes: { active: { from: before.active, to: active } },
+            })
+        }
         return partner
     }
 }

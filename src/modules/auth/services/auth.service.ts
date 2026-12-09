@@ -8,6 +8,7 @@ import { createAccessToken } from "../utils/access-token"
 import { revokedTokenRepository } from "../repositories/revoked-token.repository"
 import { AuthenticatedUserPayload } from "../interfaces/auth-request.interface"
 import { disconnectSession } from "../../../realtime/notifier"
+import { ANONYMOUS_ACTOR, auditService } from "../../audit/services/audit.service"
 
 // Hash bcrypt válido (cost 10) usado cuando el usuario no existe
 const DUMMY_HASH = "$2b$10$xNirMPq8t9Ep9TDl.8Hg5euj5oaoPmI0uUWhh1QiwbEkM6n4CBcp."
@@ -29,6 +30,12 @@ class AuthService {
         // no revele si el correo existe
         const passwordisValid = await DataHasher.comparePassword(input.password, user?.password ?? DUMMY_HASH)
         if(!user || !user.status || !passwordisValid){
+            // Se guarda el motivo real en la bitácora (solo la ve el admin); al cliente se le da el mismo mensaje
+            const reason = !user ? "unknown_email" : !passwordisValid ? "wrong_password" : "inactive_user"
+            await auditService.record({
+                action: "auth.login_failed", entity: "user", entityId: user ? user._id.toString() : null,
+                actor: ANONYMOUS_ACTOR, metadata: { email, reason },
+            })
             throw new AppError("Usuario o password incorrecto", 401)
         }
 
@@ -39,6 +46,10 @@ class AuthService {
         role: user.role
     }
 
+    await auditService.record({
+        action: "auth.login", entity: "user", entityId: authenticatedUser.id,
+        actor: { type: "user", ...authenticatedUser },
+    })
     return buildAuthResponse(authenticatedUser)
     }
 
@@ -50,6 +61,7 @@ class AuthService {
     async logout(session: AuthenticatedUserPayload): Promise<void> {
         await revokedTokenRepository.revoke(session.jti, session.id, new Date(session.exp * 1000))
         await disconnectSession(session.id, session.jti)
+        await auditService.record({ action: "auth.logout", entity: "user", entityId: session.id })
     }
 }
 

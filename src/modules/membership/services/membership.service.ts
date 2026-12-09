@@ -8,6 +8,7 @@ import { AppError } from '../../../shared/errors/app-error'
 import { CreateMembershipInput, GetMembershipsSchema } from "../validators/membership.validator"
 import { notify } from '../../../realtime/notifier'
 import { SOCKET_EVENTS, AUDIENCES } from '../../../realtime/events'
+import { auditService } from '../../audit/services/audit.service'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -30,6 +31,10 @@ class MembershipService {
 
         const membership = await this.createForPartner(new Types.ObjectId(data.partnerId), data)
         notify(SOCKET_EVENTS.MEMBERSHIP_CREATED, membership, { roles: AUDIENCES.memberships })
+        await auditService.record({
+            action: "membership.created", entity: "membership", entityId: membership._id.toString(),
+            snapshot: membership, metadata: { partnerId: data.partnerId },
+        })
         return membership
     }
     //////////////////////////////////////////////////////////////////
@@ -118,6 +123,11 @@ class MembershipService {
         const cancelled = await membershipRepository.updateStatus(membershipId,"cancelled")
         if(cancelled){
             notify(SOCKET_EVENTS.MEMBERSHIP_UPDATED, cancelled, { roles: AUDIENCES.memberships })
+            await auditService.record({
+                action: "membership.cancelled", entity: "membership", entityId: membershipId,
+                changes: { status: { from: membership.status, to: "cancelled" } },
+                metadata: { partnerId: membership.partnerId.toString(), price: membership.price },
+            })
         }
         return cancelled
     }
@@ -168,6 +178,12 @@ class MembershipService {
         const expired = await membershipRepository.expireOverdue(now)
         if(expired.length > 0){
             notify(SOCKET_EVENTS.MEMBERSHIPS_EXPIRED, { count: expired.length, memberships: expired }, { roles: AUDIENCES.memberships })
+            // Lo hace el job, fuera de una petición: el actor queda como "system"
+            await auditService.recordMany(expired.map((m) => ({
+                action: "membership.expired" as const, entity: "membership" as const, entityId: m._id.toString(),
+                changes: { status: { from: "active", to: "expired" } },
+                metadata: { partnerId: m.partnerId.toString() },
+            })))
         }
         return expired.length
     }

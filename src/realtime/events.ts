@@ -21,6 +21,9 @@ export const SOCKET_EVENTS = {
     //////////////// Entrada registrada (permitida o negada) → payload: asistencia con datos del socio
     ATTENDANCE_CREATED: "attendance:created",
 
+    //////////////// Nuevo registro en la bitácora de auditoría → payload: registro de auditoría
+    AUDIT_CREATED: "audit:created",
+
     /////////////////// Usuario creado (POST /users o admin inicial) → payload: usuario sin password
     USER_CREATED: "user:created",
     /////////////////// Usuario editado (por un admin o por él mismo en /me) → payload: usuario sin password 
@@ -38,4 +41,5 @@ export const AUDIENCES = {
     memberships: ["admin"],
     users: ["admin"],
     attendance: ["admin", "employee"],
+    audit: ["admin"],
 } as const satisfies Record<string, readonly UserRole[]>

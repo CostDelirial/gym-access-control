@@ -141,6 +141,22 @@ describe("Eventos de socios y membresías", () => {
     })
 })
 
+describe("Auditoría en vivo", () => {
+    it("el admin recibe audit:created; recepción no", async () => {
+        const admin = await loginAs("admin")
+        const adminSocket = await connectClient(admin)
+        const employeeSocket = await connectClient(await loginAs("employee"))
+        const employeeReceived = record(employeeSocket)
+
+        const audited = waitFor(adminSocket, SOCKET_EVENTS.AUDIT_CREATED)
+        await api().post("/api/v1/partners").set(bearer(admin)).send(newPartner()).expect(201)
+
+        expect(await audited).toMatchObject({ action: "partner.created", entity: "partner", actor: { email: "admin@gym.test" } })
+        await pause(150)
+        expect(employeeReceived).not.toContain(SOCKET_EVENTS.AUDIT_CREATED)
+    })
+})
+
 describe("Logout y sockets", () => {
     it("el logout desconecta solo los sockets de esa sesión y el token ya no puede reconectar", async () => {
         const token = await loginAs("admin")

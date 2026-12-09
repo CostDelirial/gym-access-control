@@ -8,6 +8,9 @@ export interface AuthenticatedUserPayload {
     jti: string
     /** Vencimiento del token, en segundos desde epoch */
     exp: number
+    /** Datos actuales de la base (los llena checkSession) */
+    name?: string
+    email?: string
 }
 
 export interface AuthenticatedRequest extends Request {

@@ -24,6 +24,7 @@ export default defineConfig({
                     name: "unit",
                     environment: "node",
                     include: ["tests/unit/**/*.test.ts"],
+                    setupFiles: ["tests/unit/setup.ts"],
                     restoreMocks: true,
                     clearMocks: true,
                     // Las unitarias nunca se conectan: la URI solo existe para que env.ts valide

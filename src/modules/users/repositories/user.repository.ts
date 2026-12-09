@@ -12,7 +12,8 @@ class UserRepository {
 
     /** Solo lo necesario para validar una sesión en cada petición */
     async findAuthState(id: string){
-        return UserModel.findById(id).select({ status: 1, role: 1 }).lean<{ status: boolean, role: IUser["role"] }>()
+        return UserModel.findById(id).select({ status: 1, role: 1, name: 1, email: 1 })
+            .lean<{ status: boolean, role: IUser["role"], name: string, email: string }>()
     }
 
     async existsByRole(role: IUser["role"]){

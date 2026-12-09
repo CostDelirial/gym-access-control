@@ -2,6 +2,7 @@ import { Request, Response, NextFunction} from "express"
 
 import { AuthenticatedRequest, AuthenticatedUserPayload } from "../modules/auth/interfaces/auth-request.interface"
 import { checkSession, SessionError, verifyAccessToken } from "../modules/auth/utils/access-token"
+import { setRequestActor } from "../shared/context/request-context"
 
 export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const authorization = req.headers.authorization
@@ -40,5 +41,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     }
 
     (req as AuthenticatedRequest).user = user
+    // Para la auditoría: quién hace esta petición
+    setRequestActor({ type: "user", id: user.id, name: user.name ?? null, email: user.email ?? null, role: user.role })
     next()
 }

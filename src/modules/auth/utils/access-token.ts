@@ -47,7 +47,7 @@ export const checkSession = async (payload: AuthenticatedUserPayload): Promise<A
     ])
     if (revoked) throw new SessionError("La sesión fue cerrada")
     if (!user || !user.status) throw new SessionError("La cuenta no está activa")
-    return { ...payload, role: user.role }
+    return { ...payload, role: user.role, name: user.name, email: user.email }
 }
 
 /** Verificación completa (token + sesión). La usa Socket.IO */

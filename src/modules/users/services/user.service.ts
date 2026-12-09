@@ -4,6 +4,16 @@ import { DataHasher } from '../../../shared/utils/hasher'
 import { AppError } from '../../../shared/errors/app-error'
 import { notify, disconnectUser } from '../../../realtime/notifier'
 import { SOCKET_EVENTS, AUDIENCES } from '../../../realtime/events'
+import { auditService } from '../../audit/services/audit.service'
+import { computeChanges, HIDDEN } from '../../audit/utils/audit-diff'
+import { AuditAction, AuditChanges } from '../../audit/interfaces/audit.interface'
+
+/** La acción más específica según lo que cambió */
+const userUpdateAction = (changes: AuditChanges): AuditAction => {
+    if(changes.status) return changes.status.to ? "user.activated" : "user.deactivated"
+    if(changes.role) return "user.role_changed"
+    return "user.updated"
+}
 
 
 
@@ -48,6 +58,7 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
         })
         const safeUser = this.toSafeUser(newUser.toObject())
         notify(SOCKET_EVENTS.USER_CREATED, safeUser, { roles: AUDIENCES.users })
+        await auditService.record({ action: "user.created", entity: "user", entityId: safeUser._id.toString(), snapshot: safeUser })
         return safeUser
     }
 
@@ -80,6 +91,12 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
         // Con un cambio de rol también se cortan sus sockets: al reconectar entran a las salas del rol nuevo
         if(data.status === false || (data.role !== undefined && data.role !== user.role)){
             disconnectUser(id)
+        }
+        const changes = computeChanges(user as unknown as Record<string, unknown>, updatedUser as unknown as Record<string, unknown>, ["name", "email", "status", "role"]) ?? {}
+        // El valor de la contraseña nunca se guarda: solo que cambió
+        if(data.password) changes.password = { from: HIDDEN, to: HIDDEN }
+        if(Object.keys(changes).length > 0){
+            await auditService.record({ action: userUpdateAction(changes), entity: "user", entityId: id, changes })
         }
         return updatedUser
     }

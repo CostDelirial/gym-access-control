@@ -6,6 +6,7 @@ import { env } from "./config/env";
 import routes from "./routes";
 import { errorMiddleware } from "./middlewares/error.middleware";
 import { notFoundMiddleware } from "./middlewares/not-found.middleware";
+import { requestContextMiddleware } from "./shared/context/request-context";
 
 const app = express();
 
@@ -17,6 +18,9 @@ app.use( cors({ origin: env.CORS_ORIGIN, methods: ["GET", "POST", "PUT", "PATCH"
 
 // Request body parsing
 app.use( express.json({ limit: "10kb", }));
+
+// Contexto por petición (IP, navegador y usuario) para la auditoría. Va después de express.json
+app.use(requestContextMiddleware);
 
 
 // API routes
