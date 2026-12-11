@@ -7,6 +7,7 @@ import { AppError } from "../../../shared/errors/app-error"
 import { logger } from "../../../shared/utils/logger"
 import { notify } from "../../../realtime/notifier"
 import { SOCKET_EVENTS, AUDIENCES } from "../../../realtime/events"
+import { inTransaction } from "../../../shared/db/transaction"
 
 export const SYSTEM_ACTOR: AuditActor = { type: "system", id: null, name: "Sistema", email: null, role: null }
 export const ANONYMOUS_ACTOR: AuditActor = { type: "anonymous", id: null, name: null, email: null, role: null }
@@ -30,9 +31,10 @@ const buildLog = (entry: IRecordAudit) => {
 
 class AuditService {
     /**
-     * Registra una acción en la bitácora. Se llama DESPUÉS de que el cambio se guardó.
-     * Nunca lanza: si la bitácora falla, el cambio ya está hecho y la petición no debe fallar;
-     * el error queda en el log del servidor para revisarlo.
+     * Registra una acción en la bitácora, después de guardar el cambio.
+     * - Dentro de una transacción (replica set): si la bitácora falla, lanza y se revierte
+     *   también el cambio. Así nunca queda un cambio sin su registro.
+     * - Sin transacción (desarrollo standalone): no lanza; el error queda en el log.
      */
     async record(entry: IRecordAudit): Promise<void> {
         await this.recordMany([entry])
@@ -44,6 +46,7 @@ class AuditService {
             const logs = await auditRepository.createMany(entries.map(buildLog))
             for (const log of logs) notify(SOCKET_EVENTS.AUDIT_CREATED, log, { roles: AUDIENCES.audit })
         } catch (error) {
+            if (inTransaction()) throw error
             logger.error({ err: error, actions: entries.map((e) => e.action) }, "No se pudo guardar en la bitácora de auditoría")
         }
     }

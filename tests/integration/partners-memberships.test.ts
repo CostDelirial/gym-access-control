@@ -172,9 +172,14 @@ describe("POST /partners/with-membership", () => {
         expect(await MembershipModel.countDocuments()).toBe(0)
     })
 
-    it("solo un admin puede usarlo", async () => {
+    it("un empleado también puede dar de alta al socio con su membresía", async () => {
         const res = await enroll(newPartner({ membership: { type: "daily", price: 50 } }), await loginAs("employee"))
-        expect(res.status).toBe(403)
+        expect(res.status).toBe(201)
+    })
+
+    it("401 sin sesión", async () => {
+        const res = await api().post("/api/v1/partners/with-membership").send(newPartner({ membership: { type: "daily", price: 50 } }))
+        expect(res.status).toBe(401)
     })
 })
 

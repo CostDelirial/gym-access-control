@@ -1,3 +1,4 @@
+import { transactional } from "../../../shared/db/transaction"
 import { env } from "../../../config/env"
 import { userRepository } from "../../users/repositories/user.repository"
 import { DataHasher } from "../../../shared/utils/hasher"
@@ -60,10 +61,13 @@ class AuthService {
      */
     async logout(session: AuthenticatedUserPayload): Promise<void> {
         await revokedTokenRepository.revoke(session.jti, session.id, new Date(session.exp * 1000))
-        await disconnectSession(session.id, session.jti)
+        disconnectSession(session.id, session.jti)
         await auditService.record({ action: "auth.logout", entity: "user", entityId: session.id })
     }
 }
 
+
+// Escrituras + auditoria en una sola transaccion cuando hay replica set
+transactional(AuthService, ["logout"])
 
 export const authService = new AuthService()

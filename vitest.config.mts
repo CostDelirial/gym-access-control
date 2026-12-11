@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config"
 const baseEnv = {
     NODE_ENV: "test",
     JWT_ACCESS_SECRET: "test-secret-que-tiene-mas-de-32-caracteres",
-    JWT_ACCESS_EXPIRES_IN: "15m",
+    JWT_ACCESS_EXPIRES_IN: "8h",
 }
 
 // Ejecutar con los scripts de npm (pasan por scripts/vitest.cjs): en Windows corrigen la

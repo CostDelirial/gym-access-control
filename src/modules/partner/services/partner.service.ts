@@ -8,6 +8,7 @@ import { membershipService } from "../../membership/services/membership.service"
 import { logger } from "../../../shared/utils/logger"
 import { auditService } from "../../audit/services/audit.service"
 import { computeChanges } from "../../audit/utils/audit-diff"
+import { inTransaction, transactional } from "../../../shared/db/transaction"
 
 /** Campos editables de un socio que se comparan en la auditoría */
 const PARTNER_AUDIT_FIELDS = ["name", "lastName", "phone", "email", "photoUrl"] as const
@@ -32,10 +33,13 @@ class PartnerService {
             try{
                 membership = await membershipService.createForPartner(partner._id, membershipData)
             }catch(error){
-                try{
-                    await partnerRepository.deleteById(partner._id.toString())
-                }catch(rollbackError){
-                    logger.error({ err: rollbackError, partnerId: partner._id }, "No se pudo revertir el alta del socio")
+                // Con replica set la transacción ya deshace el alta; sin ella (standalone) se compensa a mano
+                if(!inTransaction()){
+                    try{
+                        await partnerRepository.deleteById(partner._id.toString())
+                    }catch(rollbackError){
+                        logger.error({ err: rollbackError, partnerId: partner._id }, "No se pudo revertir el alta del socio")
+                    }
                 }
                 throw error
             }
@@ -141,10 +145,9 @@ class PartnerService {
         // Borrar a un socio con historial dejaría membresías y entradas huérfanas
         // (y se perdería el registro de pagos): en ese caso se debe desactivar
         const partnerId = new mongoose.Types.ObjectId(id)
-        const [hasMemberships, hasAttendance] = await Promise.all([
-            membershipRepository.existsForPartner(partnerId),
-            attendanceRepository.existsForPartner(partnerId),
-        ])
+        // Secuencial: una transacción de MongoDB no admite operaciones en paralelo sobre la misma sesión
+        const hasMemberships = await membershipRepository.existsForPartner(partnerId)
+        const hasAttendance = await attendanceRepository.existsForPartner(partnerId)
         if(hasMemberships || hasAttendance){
             throw new AppError("El socio tiene historial de membresías o entradas; desactívalo en lugar de eliminarlo", 409)
         }
@@ -192,5 +195,8 @@ class PartnerService {
         return partner
     }
 }
+
+// Cada operación de escritura (datos + auditoría) corre en una transacción cuando hay replica set
+transactional(PartnerService, ["createPartner", "createPartnerWithMembership", "updatePartner", "deletePartner", "desactivePartner", "activatePartner"])
 
 export const partnerService = new PartnerService()

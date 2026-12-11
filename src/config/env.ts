@@ -20,7 +20,14 @@ const envSchema = z.object({
     ),
 
     JWT_ACCESS_SECRET: z.string().min(32),
-    JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
+    // Duración de la sesión (un turno de trabajo). Sin refresh token: al vencer se vuelve a iniciar sesión
+    JWT_ACCESS_EXPIRES_IN: z.string().default("8h"),
+
+    // Días que se conservan los registros de auditoría (MongoDB los borra solo con un índice TTL)
+    AUDIT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(180),
+
+    // Exige replica set (transacciones). Por defecto true en producción
+    REQUIRE_REPLICA_SET: z.enum(["true","false"]).optional(),
 
     // Cada cuántos minutos se marcan como "expired" las membresías vencidas
     MEMBERSHIP_EXPIRATION_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),

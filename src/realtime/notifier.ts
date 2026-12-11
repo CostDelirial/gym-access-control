@@ -2,6 +2,7 @@ import { getIO, rooms } from "./socket"
 import { SocketEvent } from "./events"
 import { logger } from "../shared/utils/logger"
 import { UserRole } from "../modules/users/interfaces/user.interface"
+import { afterCommit } from "../shared/db/transaction"
 
 interface Targets {
     roles?: readonly UserRole[]
@@ -15,6 +16,11 @@ interface Targets {
  * Si un socket está en varias salas destino, recibe el evento una sola vez.
  */
 export const notify = (event: SocketEvent, payload: unknown, targets: Targets): void => {
+    // Dentro de una transacción, el aviso espera al commit (si se revierte, no se avisa)
+    afterCommit(() => emit(event, payload, targets))
+}
+
+const emit = (event: SocketEvent, payload: unknown, targets: Targets): void => {
     const io = getIO()
     if (!io) return
 
@@ -32,7 +38,11 @@ export const notify = (event: SocketEvent, payload: unknown, targets: Targets): 
 }
 
 /** Expulsa solo los sockets abiertos con una sesión (token) concreta: se usa en el logout */
-export const disconnectSession = async (userId: string, jti: string): Promise<void> => {
+export const disconnectSession = (userId: string, jti: string): void => {
+    afterCommit(() => void closeSessionSockets(userId, jti))
+}
+
+const closeSessionSockets = async (userId: string, jti: string): Promise<void> => {
     const io = getIO()
     if (!io) return
     try {
@@ -47,5 +57,5 @@ export const disconnectSession = async (userId: string, jti: string): Promise<vo
 
 /** Expulsa los sockets de un usuario (p. ej. cuando lo desactivan) */
 export const disconnectUser = (userId: string): void => {
-    getIO()?.in(rooms.user(userId)).disconnectSockets(true)
+    afterCommit(() => getIO()?.in(rooms.user(userId)).disconnectSockets(true))
 }

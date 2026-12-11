@@ -1,3 +1,4 @@
+import { transactional } from "../../../shared/db/transaction"
 import  { userRepository } from '../repositories/user.repository'
 import { IUser } from "../interfaces/user.interface"
 import { DataHasher } from '../../../shared/utils/hasher'
@@ -114,4 +115,7 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
         return safeUser
     }
 }
+// Escrituras + auditoria en una sola transaccion cuando hay replica set
+transactional(UserService, ["createUser", "updateUser"])
+
 export const userService = new UserService()

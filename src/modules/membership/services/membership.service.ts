@@ -1,3 +1,4 @@
+import { transactional } from "../../../shared/db/transaction"
 import { Types } from 'mongoose'
 
 import { partnerRepository } from '../../partner/repositories/partner.repository'
@@ -188,4 +189,7 @@ class MembershipService {
         return expired.length
     }
 }
+// Escrituras + auditoria en una sola transaccion cuando hay replica set
+transactional(MembershipService, ["create", "cancelMembership", "expireOverdue"])
+
 export const membershipService = new MembershipService()
