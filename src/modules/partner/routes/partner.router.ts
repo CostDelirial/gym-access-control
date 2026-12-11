@@ -13,7 +13,7 @@ router.get("/search", authorize("admin", "employee"), partnerController.searchPa
 router.get("/:id", authorize("admin"), partnerController.getPartnerById.bind(partnerController))
 router.post("/", authorize("admin"),partnerController.createPartner.bind(partnerController))
 // Socio nuevo + su primera membresía en una sola operación
-router.post("/with-membership", authorize("admin"), partnerController.createPartnerWithMembership.bind(partnerController))
+router.post("/with-membership", authorize("admin","employee"), partnerController.createPartnerWithMembership.bind(partnerController))
 router.patch("/:id/activate", authorize("admin"), partnerController.activePartner.bind(partnerController))
 router.patch("/:id/deactivate", authorize("admin"), partnerController.desactivePartner.bind(partnerController))
 
