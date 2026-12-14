@@ -1,10 +1,10 @@
 import { PartnerModel } from "../models/partner.model"
-import { IPartner, IPartnerFilters, IPartnerSearchResult } from "../interfaces/partner.interface"
-import { CreatePartnerInput, PartnerSearchInput, UpdatePartnerInput } from "../validators/partner.validator"
+import { ICreatePartner, IPartner, IPartnerFilters, IPartnerSearchResult } from "../interfaces/partner.interface"
+import { PartnerSearchInput, UpdatePartnerInput } from "../validators/partner.validator"
 import { accentInsensitiveRegex, escapeRegex } from "../../../shared/utils/escape-regex"
 
 class PartnerRepository {
-    async create(data: CreatePartnerInput): Promise<IPartner>{
+    async create(data: ICreatePartner): Promise<IPartner>{
         const partner = await PartnerModel.create(data)
         return partner.toObject()
     }
@@ -70,7 +70,7 @@ class PartnerRepository {
         return PartnerModel.findOne({ email: email.toLowerCase()}).lean<IPartner>()
     }
 
-    async updateById(id: string, data: UpdatePartnerInput): Promise<IPartner | null>{
+    async updateById(id: string, data: UpdatePartnerInput & { photoUrl?: string | null }): Promise<IPartner | null>{
         return PartnerModel.findByIdAndUpdate(id,{$set: data},{ returnDocument: "after", runValidators: true }).lean<IPartner>()
     }
 

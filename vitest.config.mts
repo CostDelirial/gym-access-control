@@ -1,9 +1,15 @@
 import { defineConfig } from "vitest/config"
+import { tmpdir } from "node:os"
+import path from "node:path"
+
+// Las fotos de las pruebas van a una carpeta temporal, nunca a ./uploads
+const TEST_UPLOADS_DIR = path.join(tmpdir(), "gym-back-uploads-test")
 
 const baseEnv = {
     NODE_ENV: "test",
     JWT_ACCESS_SECRET: "test-secret-que-tiene-mas-de-32-caracteres",
     JWT_ACCESS_EXPIRES_IN: "8h",
+    UPLOADS_DIR: TEST_UPLOADS_DIR,
 }
 
 // Ejecutar con los scripts de npm (pasan por scripts/vitest.cjs): en Windows corrigen la

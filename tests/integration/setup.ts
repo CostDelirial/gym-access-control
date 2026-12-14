@@ -1,5 +1,8 @@
 import { beforeAll, afterAll, beforeEach } from "vitest"
 import mongoose from "mongoose"
+import { rm } from "node:fs/promises"
+import path from "node:path"
+import { tmpdir } from "node:os"
 import { env } from "../../src/config/env"
 import { connectDatabase, disconnectDatabase } from "../../src/config/database"
 import { loginIpRateLimiter, loginRateLimiter } from "../../src/modules/auth/routes/auth.routes"
@@ -17,7 +20,14 @@ beforeAll(async () => {
     await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()))
 })
 
+// Protección equivalente para las fotos: solo se vacía una carpeta temporal de pruebas
+const uploadsDir = path.resolve(env.UPLOADS_DIR)
+if (!uploadsDir.startsWith(path.resolve(tmpdir()))) {
+    throw new Error(`Las pruebas solo pueden usar una carpeta de fotos temporal (recibido: "${uploadsDir}")`)
+}
+
 beforeEach(async () => {
+    await rm(uploadsDir, { recursive: true, force: true })
     // Los contadores de intentos viven en memoria: cada prueba empieza limpia
     loginRateLimiter.reset()
     loginIpRateLimiter.reset()

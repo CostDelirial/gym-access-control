@@ -181,14 +181,15 @@ describe("Pentest · Escalada de privilegios y bloqueo", () => {
 })
 
 describe("Pentest · Entradas maliciosas", () => {
-    it("photoUrl con javascript: (XSS almacenado) se rechaza", async () => {
+    it("photoUrl no se acepta del cliente (ni javascript:, ni data:, ni URLs externas)", async () => {
         const admin = await loginAs("admin")
         const partner = (await api().post("/api/v1/partners").set(bearer(admin)).send(newPartner())).body.data
         for (const photoUrl of ["javascript:alert(document.cookie)", "data:text/html,<script>alert(1)</script>", "//evil.test/x.png"]) {
             const res = await api().patch(`/api/v1/partners/${partner._id}`).set(bearer(admin)).send({ photoUrl })
             expect(res.status).toBe(400)
         }
-        expect((await api().patch(`/api/v1/partners/${partner._id}`).set(bearer(admin)).send({ photoUrl: "https://cdn.gym.test/foto.jpg" })).status).toBe(200)
+        // La foto solo se cambia subiendo el archivo (ver photos.test.ts)
+        expect((await api().patch(`/api/v1/partners/${partner._id}`).set(bearer(admin)).send({ photoUrl: "https://cdn.gym.test/foto.jpg" })).status).toBe(400)
     })
 
     it("operadores de Mongo en la query string se rechazan", async () => {

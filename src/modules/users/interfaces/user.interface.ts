@@ -12,6 +12,8 @@ export interface IUser {
     password: string
     status: boolean
     role: UserRole
+    /** Clave de la foto en disco (`users/<uuid>.webp`); se descarga con GET /users/:id/photo */
+    photoUrl?: string | null
     /** Sube con cada cambio de contraseña: invalida los tokens emitidos antes */
     sessionVersion?: number
     createdAt: Date

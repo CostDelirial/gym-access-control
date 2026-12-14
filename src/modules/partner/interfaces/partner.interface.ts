@@ -14,7 +14,7 @@ export interface ICreatePartner {
     lastName: string
     phone?: string
     email?: string
-    photoUrl: string
+    photoUrl?: string | null
 }
 
 export interface IUpdatePartner {

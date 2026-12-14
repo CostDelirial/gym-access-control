@@ -1,14 +1,16 @@
 import { Request, Response, NextFunction } from "express"
 import { partnerService } from "../services/partner.service"
 
-import { createdPartnerSchema,createPartnerWithMembershipSchema,updatePartnerSchema, partnerFiltersSchema, partnerSearchSchema } from "../validators/partner.validator"
+import { createdPartnerSchema,createPartnerWithMembershipSchema,updatePartnerSchema, updatePartnerFieldsSchema, partnerFiltersSchema, partnerSearchSchema } from "../validators/partner.validator"
 import { AppError } from "../../../shared/errors/app-error"
+import { partnerPhotos } from "../../../shared/storage/photo-storage"
 
 class PartnerController {
  async createPartner(req: Request, res: Response, next: NextFunction):Promise<void>{
     try{
         const validatedData = createdPartnerSchema.parse(req.body)
-        const partner = await partnerService.createPartner(validatedData)
+        // req.file existe solo si llegó como multipart/form-data con el campo "photo"
+        const partner = await partnerService.createPartner(validatedData, req.file?.buffer)
         res.status(201).json({
             success: true,
             message: "El socio se creó correctamente",
@@ -22,7 +24,7 @@ class PartnerController {
  async createPartnerWithMembership(req: Request, res: Response, next: NextFunction):Promise<void>{
     try{
         const validatedData = createPartnerWithMembershipSchema.parse(req.body)
-        const result = await partnerService.createPartnerWithMembership(validatedData)
+        const result = await partnerService.createPartnerWithMembership(validatedData, req.file?.buffer)
         res.status(201).json({
             success: true,
             message: "El socio y su membresía se registraron correctamente",
@@ -99,12 +101,35 @@ class PartnerController {
         if(!id || !id.trim()){
             throw new AppError("Id del socio no proporcionado",400)
         }
-        const data = updatePartnerSchema.parse(req.body)
-        const updatePertner = await partnerService.updatePartner(id, data)
+        // Con foto los demás campos son opcionales; sin foto debe venir al menos uno
+        const data = (req.file ? updatePartnerFieldsSchema : updatePartnerSchema).parse(req.body ?? {})
+        const updatePertner = await partnerService.updatePartner(id, data, req.file?.buffer)
         res.status(200).json({
             success: true,
             message: "El socio se actualizo correctamente",
             data: updatePertner
+        })
+    }catch(error){
+        next(error)
+    }
+ }
+
+ async getPhoto(req: Request<{id: string}>, res: Response, next: NextFunction):Promise<void>{
+    try{
+        const partner = await partnerService.getPartnerById(req.params.id)
+        await partnerPhotos.send(res, partner.photoUrl)
+    }catch(error){
+        next(error)
+    }
+ }
+
+ async removePhoto(req: Request<{id: string}>, res: Response, next: NextFunction):Promise<void>{
+    try{
+        const partner = await partnerService.removePhoto(req.params.id)
+        res.status(200).json({
+            success: true,
+            message: "Se quitó la foto del socio",
+            data: partner
         })
     }catch(error){
         next(error)

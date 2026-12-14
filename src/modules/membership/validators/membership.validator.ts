@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { formNumber } from "../../../shared/validators/form-fields"
 
 /** Tope de cordura para un cobro (evita montos absurdos que inflan los ingresos del dashboard) */
 export const MAX_MEMBERSHIP_PRICE = 100_000
@@ -8,9 +9,10 @@ export const createMembershipSchema = z.object({
 
     type: z.enum(["daily","weekly", "fortnightly", "monthly" ]),
 
-    price: z.number().finite("El precio debe ser un número válido").min(0, "El precio de ser mayor o igual a cero ")
+    // formNumber: en el alta con foto (multipart) el precio llega como texto
+    price: formNumber(z.number().finite("El precio debe ser un número válido").min(0, "El precio de ser mayor o igual a cero ")
         .max(MAX_MEMBERSHIP_PRICE, `El precio no puede superar ${MAX_MEMBERSHIP_PRICE}`)
-        .multipleOf(0.01, "El precio admite como máximo 2 decimales")
+        .multipleOf(0.01, "El precio admite como máximo 2 decimales"))
 }).strict()
 
 export const getMembershipByIdSchema = z.object({

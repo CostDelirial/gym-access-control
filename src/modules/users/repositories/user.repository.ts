@@ -35,7 +35,7 @@ class UserRepository {
         return UserModel.findOne({email}).select("+password +sessionVersion").lean()
     }
     
-    async create(data: Pick<IUser,"name" | "email" | "password"> & Partial<Pick<IUser,"role" | "status">>){
+    async create(data: Pick<IUser,"name" | "email" | "password"> & Partial<Pick<IUser,"role" | "status" | "photoUrl">>){
         return UserModel.create(data)
     }
 

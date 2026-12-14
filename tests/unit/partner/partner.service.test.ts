@@ -42,7 +42,8 @@ describe("partnerService.createPartner", () => {
         await partnerService.createPartner({ ...partner, email: " Juan@MAIL.com " })
 
         expect(repo.findByEmail).toHaveBeenCalledWith("juan@mail.com")
-        expect(repo.create).toHaveBeenCalledWith({ ...partner, email: "juan@mail.com" })
+        // Sin foto se guarda photoUrl: null
+        expect(repo.create).toHaveBeenCalledWith({ ...partner, email: "juan@mail.com", photoUrl: null })
     })
 
     it("no busca duplicados si no hay correo", async () => {
@@ -150,7 +151,7 @@ describe("partnerService.createPartnerWithMembership", () => {
         const result = await partnerService.createPartnerWithMembership(input)
 
         // El socio se guarda sin el campo membership y con el correo normalizado
-        expect(repo.create).toHaveBeenCalledWith({ ...partner, email: "nuevo@mail.com" })
+        expect(repo.create).toHaveBeenCalledWith({ ...partner, email: "nuevo@mail.com", photoUrl: null })
         expect(vi.mocked(membershipService.createForPartner).mock.calls[0]![0].toString()).toBe(ID)
         expect(membershipService.createForPartner).toHaveBeenCalledWith(saved._id, { type: "monthly", price: 500 })
         expect(result.partner).toBe(saved)

@@ -1,4 +1,5 @@
-import { transactional } from "../../../shared/db/transaction"
+import { afterCommit, transactional } from "../../../shared/db/transaction"
+import { userPhotos } from "../../../shared/storage/photo-storage"
 import  { userRepository } from '../repositories/user.repository'
 import { IUser } from "../interfaces/user.interface"
 import { DataHasher } from '../../../shared/utils/hasher'
@@ -10,6 +11,9 @@ import { computeChanges, HIDDEN } from '../../audit/utils/audit-diff'
 import { AuditAction, AuditChanges } from '../../audit/interfaces/audit.interface'
 
 /** La acción más específica según lo que cambió */
+type NewUser = Pick<IUser,"name" | "email" | "password"> & Partial<Pick<IUser,"role" | "status">>
+type UserUpdate = Partial<Pick<IUser,"name" | "email" | "password" | "status" | "role" | "photoUrl">>
+
 const userUpdateAction = (changes: AuditChanges): AuditAction => {
     if(changes.status) return changes.status.to ? "user.activated" : "user.deactivated"
     if(changes.role) return "user.role_changed"
@@ -29,7 +33,7 @@ async getMyProfile(userId: string) {
     return user
 }
 /////////////////////////////////////////////////////////////////
-async updateMyProfile (userId: string, data:{ name?: string, email?: string, password?: string, currentPassword?: string}){
+async updateMyProfile (userId: string, data:{ name?: string, email?: string, password?: string, currentPassword?: string}, photo?: Buffer){
     // Cambiar correo o contraseña exige la contraseña actual: un token robado no basta para tomar la cuenta
     if(data.email !== undefined || data.password !== undefined){
         const hash = await userRepository.findPasswordHash(userId)
@@ -46,11 +50,20 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
     if(data.email !== undefined) allowed.email = data.email
     if(data.password !== undefined) allowed.password = data.password
 
-    return this.updateUser(userId, allowed)
+    return this.updateUser(userId, allowed, photo)
 }
 ////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////
-    async createUser(data: Pick<IUser,"name" | "email" | "password"> & Partial<Pick<IUser,"role" | "status">>){
+    /**
+     * Alta de usuario con foto opcional. La imagen se guarda fuera de la transacción y se borra
+     * si el alta falla (ver PhotoStorage.withNewPhoto); el alta en sí es createUserRecord.
+     */
+    async createUser(data: NewUser, photo?: Buffer){
+        return userPhotos.withNewPhoto(photo, (photoUrl) => this.createUserRecord(data, photoUrl ?? null))
+    }
+
+    /** @internal Paso transaccional de createUser */
+    async createUserRecord(data: NewUser, photoUrl: string | null){
         const email = data.email.toLowerCase()
 
         const existingUser = await userRepository.findByEmail(email)
@@ -64,7 +77,8 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
             email,
             password: hashedPassword,
             ...(data.role !== undefined && { role: data.role }),
-            ...(data.status !== undefined && { status: data.status })
+            ...(data.status !== undefined && { status: data.status }),
+            photoUrl,
         })
         const safeUser = this.toSafeUser(newUser.toObject())
         notify(SOCKET_EVENTS.USER_CREATED, safeUser, { roles: AUDIENCES.users })
@@ -76,7 +90,14 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
         return userRepository.findAll()
     }
 ////////////////////////////////////////////////////////////////
-    async updateUser(id: string, data: Partial<Pick<IUser,"name" | "email" | "password" | "status" | "role">>){
+    /** Actualiza datos y/o la foto. Con foto nueva, la anterior se borra al confirmar el cambio */
+    async updateUser(id: string, data: UserUpdate, photo?: Buffer){
+        return userPhotos.withNewPhoto(photo, (photoUrl) =>
+            this.updateUserRecord(id, photoUrl ? { ...data, photoUrl } : data))
+    }
+
+    /** @internal Paso transaccional de updateUser */
+    async updateUserRecord(id: string, data: UserUpdate){
         const user = await userRepository.findById(id)
         if(!user){
             throw new AppError("El usuario no existe",404)
@@ -110,12 +131,38 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
         if(data.status === false || passwordChanged || (data.role !== undefined && data.role !== user.role)){
             disconnectUser(id)
         }
-        const changes = computeChanges(user as unknown as Record<string, unknown>, updatedUser as unknown as Record<string, unknown>, ["name", "email", "status", "role"]) ?? {}
+        const changes = computeChanges(user as unknown as Record<string, unknown>, updatedUser as unknown as Record<string, unknown>, ["name", "email", "status", "role", "photoUrl"]) ?? {}
         // El valor de la contraseña nunca se guarda: solo que cambió
         if(data.password) changes.password = { from: HIDDEN, to: HIDDEN }
         if(Object.keys(changes).length > 0){
             await auditService.record({ action: userUpdateAction(changes), entity: "user", entityId: id, changes })
         }
+        // La foto reemplazada se borra solo cuando el cambio ya quedó guardado
+        if(data.photoUrl && user.photoUrl && user.photoUrl !== data.photoUrl){
+            const previous = user.photoUrl
+            afterCommit(() => userPhotos.discard(previous))
+        }
+        return updatedUser
+    }
+
+    /** Quita la foto del usuario (idempotente: sin foto no hace nada) */
+    async removePhoto(id: string){
+        const user = await userRepository.findById(id)
+        if(!user){
+            throw new AppError("El usuario no existe",404)
+        }
+        if(!user.photoUrl){
+            return user
+        }
+        const updatedUser = await userRepository.updateById(id, { photoUrl: null })
+        if(!updatedUser){
+            throw new AppError("El usuario no existe",404)
+        }
+        notify(SOCKET_EVENTS.USER_UPDATED, updatedUser, { roles: AUDIENCES.users, userIds: [id] })
+        await auditService.record({ action: "user.updated", entity: "user", entityId: id,
+            changes: { photoUrl: { from: user.photoUrl, to: null } } })
+        const previous = user.photoUrl
+        afterCommit(() => userPhotos.discard(previous))
         return updatedUser
     }
 ///////////////////////////////////////////////////////////////////////////
@@ -128,11 +175,13 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
     }
 ////////////////////////////////////////////////////////////////////////////
     private toSafeUser(user: IUser){
-        const {password, ...safeUser} = user
+        // sessionVersion es interno (va dentro del token): tampoco se devuelve
+        const {password, sessionVersion, ...safeUser} = user
         return safeUser
     }
 }
 // Escrituras + auditoria en una sola transaccion cuando hay replica set
-transactional(UserService, ["createUser", "updateUser"])
+// createUser/updateUser manejan la foto por fuera y delegan en su paso "...Record", que sí es transaccional
+transactional(UserService, ["createUserRecord", "updateUserRecord", "removePhoto"])
 
 export const userService = new UserService()

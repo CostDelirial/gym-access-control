@@ -21,9 +21,17 @@ describe("membership validators", () => {
         { partnerId: "abc", type: "monthly", price: 500 },
         { partnerId: VALID_ID, type: "yearly", price: 500 },
         { partnerId: VALID_ID, type: "monthly", price: -1 },
-        { partnerId: VALID_ID, type: "monthly", price: "500" },
+        // Texto que no es un número exacto (formularios multipart)
+        { partnerId: VALID_ID, type: "monthly", price: "abc" },
+        { partnerId: VALID_ID, type: "monthly", price: "" },
+        { partnerId: VALID_ID, type: "monthly", price: "1e3" },
+        { partnerId: VALID_ID, type: "monthly", price: "-5" },
     ])("create rechaza %o", (input) => {
         expect(createMembershipSchema.safeParse(input).success).toBe(false)
+    })
+
+    it("create convierte el precio que llega como texto exacto desde un formulario multipart", () => {
+        expect(createMembershipSchema.parse({ partnerId: VALID_ID, type: "monthly", price: "350.50" }).price).toBe(350.5)
     })
 
     it("filtros convierten page/limit y aplican valores por defecto", () => {

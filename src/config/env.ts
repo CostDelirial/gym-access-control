@@ -39,6 +39,9 @@ const envSchema = z.object({
     LOGIN_IP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(30),
 
     
+    // Carpeta de fotos de socios y usuarios (relativa al directorio de arranque). En producción: un volumen con respaldo
+    UPLOADS_DIR: z.string().min(1).default("uploads"),
+
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 
     

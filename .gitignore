@@ -9,6 +9,9 @@ dist/
 .env.*
 !.env.example
 
+# Fotos subidas (datos personales: nunca al repositorio)
+uploads/
+
 # Logs
 logs/
 *.log

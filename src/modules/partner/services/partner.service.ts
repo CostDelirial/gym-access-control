@@ -1,5 +1,5 @@
 import { partnerRepository } from "../repositories/partner.repository"
-import { CreatePartnerInput,CreatePartnerWithMembershipInput,PartnerFiltersInput,PartnerSearchInput,UpdatePartnerInput } from "../validators/partner.validator" 
+import { CreatePartnerInput, CreatePartnerWithMembershipInput, PartnerFiltersInput, PartnerSearchInput, UpdatePartnerInput } from "../validators/partner.validator"
 import { AppError } from "../../../shared/errors/app-error"
 import mongoose from "mongoose"
 import { notify } from "../../../realtime/notifier"
@@ -8,24 +8,53 @@ import { membershipService } from "../../membership/services/membership.service"
 import { logger } from "../../../shared/utils/logger"
 import { auditService } from "../../audit/services/audit.service"
 import { computeChanges } from "../../audit/utils/audit-diff"
-import { inTransaction, transactional } from "../../../shared/db/transaction"
+import { afterCommit, inTransaction, transactional } from "../../../shared/db/transaction"
+import { ICreatePartner } from "../interfaces/partner.interface"
+import { partnerPhotos } from "../../../shared/storage/photo-storage"
 
-/** Campos editables de un socio que se comparan en la auditoría */
-const PARTNER_AUDIT_FIELDS = ["name", "lastName", "phone", "email", "photoUrl"] as const
 import { attendanceRepository } from "../../attendance/repositories/attendance.repository"
 import { SOCKET_EVENTS, AUDIENCES } from "../../../realtime/events"
 
+/** Campos editables de un socio que se comparan en la auditoría */
+const PARTNER_AUDIT_FIELDS = ["name", "lastName", "phone", "email", "photoUrl"] as const
 
+type PartnerUpdate = UpdatePartnerInput & { photoUrl?: string | null }
+
+const assertPartnerId = (id: string) => {
+    if(!mongoose.isValidObjectId(id)){
+        throw new AppError("Id del socio invalido", 400)
+    }
+}
+
+
+/**
+ * Las operaciones con foto tienen dos pasos:
+ *  1. el método público guarda la imagen en disco (fuera de la transacción) y, si lo que sigue falla,
+ *     la borra (PhotoStorage.withNewPhoto);
+ *  2. el método "...Record" hace el trabajo en la base dentro de una transacción.
+ * La foto anterior se borra con afterCommit: solo cuando el cambio ya quedó confirmado.
+ */
 class PartnerService {
     //////////////////////////////////////////////////////////
-        async createPartner(data: CreatePartnerInput){
+        async createPartner(data: CreatePartnerInput, photo?: Buffer){
+            return partnerPhotos.withNewPhoto(photo, (photoUrl) => this.createPartnerRecord({ ...data, photoUrl: photoUrl ?? null }))
+        }
+
+        /** @internal Paso transaccional de createPartner */
+        async createPartnerRecord(data: ICreatePartner){
             const partner = await this.insertPartner(data)
             notify(SOCKET_EVENTS.PARTNER_CREATED, partner, { roles: AUDIENCES.partners })
             await auditService.record({ action: "partner.created", entity: "partner", entityId: partner._id.toString(), snapshot: partner })
             return partner
         }
     ////////////////////////////////////////////////////////// Socio nuevo que paga su primera membresía en el mismo momento.
-        async createPartnerWithMembership(data: CreatePartnerWithMembershipInput){
+        async createPartnerWithMembership(data: CreatePartnerWithMembershipInput, photo?: Buffer){
+            return partnerPhotos.withNewPhoto(photo, (photoUrl) =>
+                this.createPartnerWithMembershipRecord({ ...data, photoUrl: photoUrl ?? null }))
+        }
+
+        /** @internal Paso transaccional de createPartnerWithMembership */
+        async createPartnerWithMembershipRecord(data: CreatePartnerWithMembershipInput & { photoUrl: string | null }){
             const { membership: membershipData, ...partnerData } = data
             const partner = await this.insertPartner(partnerData)
 
@@ -55,7 +84,7 @@ class PartnerService {
             return { partner, membership }
         }
     ////////////////////////////////////////////////////////// Normaliza el correo, verifica que no se repita y guarda al socio (sin avisar) 
-        private async insertPartner(data: CreatePartnerInput){
+        private async insertPartner(data: ICreatePartner){
             const email = data.email?.trim().toLocaleLowerCase()
 
             if(email){
@@ -96,10 +125,17 @@ class PartnerService {
         return partner
     }
     /////////////////////////////////////////////////////////
-    async updatePartner (id: string, data: UpdatePartnerInput) {
-        if(!mongoose.isValidObjectId(id)){
-            throw new AppError("Id del socio invalido",400)
-        }
+    /** Actualiza datos y/o la foto. Con foto nueva, la anterior se borra al confirmar el cambio */
+    async updatePartner(id: string, data: UpdatePartnerInput, photo?: Buffer) {
+        // Se valida antes de procesar la imagen: no tiene caso guardarla si el id no sirve
+        assertPartnerId(id)
+        return partnerPhotos.withNewPhoto(photo, (photoUrl) =>
+            this.updatePartnerRecord(id, photoUrl ? { ...data, photoUrl } : data))
+    }
+
+    /** @internal Paso transaccional de updatePartner */
+    async updatePartnerRecord(id: string, data: PartnerUpdate) {
+        assertPartnerId(id)
 
         const partner = await partnerRepository.findById(id)
 
@@ -134,7 +170,34 @@ class PartnerService {
         if(changes){
             await auditService.record({ action: "partner.updated", entity: "partner", entityId: id, changes })
         }
+        // La foto reemplazada se borra solo cuando el cambio ya quedó guardado
+        if(data.photoUrl && partner.photoUrl && partner.photoUrl !== data.photoUrl){
+            const previous = partner.photoUrl
+            afterCommit(() => partnerPhotos.discard(previous))
+        }
         return updatePartner
+    }
+
+    /** Quita la foto del socio (idempotente: sin foto no hace nada) */
+    async removePhoto(id: string) {
+        assertPartnerId(id)
+        const partner = await partnerRepository.findById(id)
+        if(!partner){
+            throw new AppError("Socio no encontrado", 404)
+        }
+        if(!partner.photoUrl){
+            return partner
+        }
+        const updated = await partnerRepository.updateById(id, { photoUrl: null })
+        if(!updated){
+            throw new AppError("Socio no encontrado", 404)
+        }
+        notify(SOCKET_EVENTS.PARTNER_UPDATED, updated, { roles: AUDIENCES.partners })
+        await auditService.record({ action: "partner.updated", entity: "partner", entityId: id,
+            changes: { photoUrl: { from: partner.photoUrl, to: null } } })
+        const previous = partner.photoUrl
+        afterCommit(() => partnerPhotos.discard(previous))
+        return updated
     }
 
     /////////////////////////////////////////////////////////
@@ -159,6 +222,8 @@ class PartnerService {
         }
         notify(SOCKET_EVENTS.PARTNER_DELETED, { _id: deletePartner._id }, { roles: AUDIENCES.partners })
         await auditService.record({ action: "partner.deleted", entity: "partner", entityId: id, snapshot: deletePartner })
+        const photo = deletePartner.photoUrl
+        afterCommit(() => partnerPhotos.discard(photo))
         return deletePartner
     }
     ////////////////////////////////////////////////////////
@@ -196,7 +261,12 @@ class PartnerService {
     }
 }
 
-// Cada operación de escritura (datos + auditoría) corre en una transacción cuando hay replica set
-transactional(PartnerService, ["createPartner", "createPartnerWithMembership", "updatePartner", "deletePartner", "desactivePartner", "activatePartner"])
+// Cada operación de escritura (datos + auditoría) corre en una transacción cuando hay replica set.
+// Los métodos con foto (createPartner, createPartnerWithMembership, updatePartner) NO van aquí: manejan el
+// archivo por fuera y delegan en su paso "...Record", que sí es transaccional
+transactional(PartnerService, [
+    "createPartnerRecord", "createPartnerWithMembershipRecord", "updatePartnerRecord",
+    "removePhoto", "deletePartner", "desactivePartner", "activatePartner",
+])
 
 export const partnerService = new PartnerService()
