@@ -29,7 +29,16 @@ async getMyProfile(userId: string) {
     return user
 }
 /////////////////////////////////////////////////////////////////
-async updateMyProfile (userId: string, data:{ name?: string, email?: string, password?: string}){
+async updateMyProfile (userId: string, data:{ name?: string, email?: string, password?: string, currentPassword?: string}){
+    // Cambiar correo o contraseña exige la contraseña actual: un token robado no basta para tomar la cuenta
+    if(data.email !== undefined || data.password !== undefined){
+        const hash = await userRepository.findPasswordHash(userId)
+        const valid = await DataHasher.comparePassword(data.currentPassword ?? "", hash ?? "")
+        if(!valid){
+            // 400 y no 401: un 401 haría que el front cierre la sesión
+            throw new AppError("La contraseña actual es incorrecta", 400)
+        }
+    }
     // Lista blanca explícita: un usuario nunca puede cambiar su propio role ni status,
     // aunque el controlador deje pasar campos de más.
     const allowed: Partial<Pick<IUser, "name" | "email" | "password">> = {}
@@ -79,10 +88,18 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
             }
             data.email = data.email?.toLowerCase()
         }
+        // Nunca dejar el sistema sin un administrador activo (nadie podría volver a gestionarlo)
+        const losesAdmin = user.role === "admin" && user.status &&
+            (data.status === false || (data.role !== undefined && data.role !== "admin"))
+        if(losesAdmin && await userRepository.countOtherActiveAdmins(id) === 0){
+            throw new AppError("No se puede desactivar ni quitar el rol al último administrador activo", 409)
+        }
+        const passwordChanged = Boolean(data.password)
         if(data.password){
             data.password = await DataHasher.hashPassword(data.password)
         }
-        const updatedUser = await userRepository.updateById(id, data)
+        // Con contraseña nueva, todos los tokens emitidos con la anterior dejan de servir
+        const updatedUser = await userRepository.updateById(id, data, { revokeSessions: passwordChanged })
         if(!updatedUser){
             throw new AppError("El usuario no existe",404)
         }
@@ -90,7 +107,7 @@ async updateMyProfile (userId: string, data:{ name?: string, email?: string, pas
         notify(SOCKET_EVENTS.USER_UPDATED, updatedUser, { roles: AUDIENCES.users, userIds: [id] })
         // Un usuario desactivado deja de recibir eventos de inmediato.
         // Con un cambio de rol también se cortan sus sockets: al reconectar entran a las salas del rol nuevo
-        if(data.status === false || (data.role !== undefined && data.role !== user.role)){
+        if(data.status === false || passwordChanged || (data.role !== undefined && data.role !== user.role)){
             disconnectUser(id)
         }
         const changes = computeChanges(user as unknown as Record<string, unknown>, updatedUser as unknown as Record<string, unknown>, ["name", "email", "status", "role"]) ?? {}

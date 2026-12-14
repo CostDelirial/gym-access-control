@@ -42,8 +42,31 @@ describe("authenticate", () => {
         await authenticate(req, res, next)
 
         expect(next).toHaveBeenCalledOnce()
-        expect((req as any).user).toEqual({ id: USER_ID, role: "admin", jti: "sesion-1", exp: expect.any(Number) })
+        expect((req as any).user).toEqual({ id: USER_ID, role: "admin", jti: "sesion-1", exp: expect.any(Number), sv: 0 })
         expect(revokedTokenRepository.isRevoked).toHaveBeenCalledWith("sesion-1")
+    })
+
+    it("responde 401 si la contraseña cambió después de emitir el token (versión de sesión)", async () => {
+        vi.mocked(userRepository.findAuthState).mockResolvedValue({ status: true, role: "admin", sessionVersion: 2 } as any)
+        const req = mockRequest({ headers: { authorization: `Bearer ${sign({ role: "admin", sv: 1 })}` } })
+        const res = mockResponse()
+        const next = mockNext()
+
+        await authenticate(req, res, next)
+
+        expect(next).not.toHaveBeenCalled()
+        expect(res.status).toHaveBeenCalledWith(401)
+    })
+
+    it("responde 401 a un token firmado con un algoritmo distinto de HS256", async () => {
+        const req = mockRequest({ headers: { authorization: `Bearer ${sign({ role: "admin" }, { algorithm: "HS512" })}` } })
+        const res = mockResponse()
+        const next = mockNext()
+
+        await authenticate(req, res, next)
+
+        expect(next).not.toHaveBeenCalled()
+        expect(res.status).toHaveBeenCalledWith(401)
     })
 
     it.each([

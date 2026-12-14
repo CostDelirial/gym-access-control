@@ -8,6 +8,8 @@ vi.mock("../../../src/modules/users/repositories/user.repository", () => ({
         findByEmail: vi.fn(),
         create: vi.fn(),
         updateById: vi.fn(),
+        findPasswordHash: vi.fn(),
+        countOtherActiveAdmins: vi.fn(),
     },
 }))
 
@@ -74,7 +76,44 @@ describe("userService.updateMyProfile", () => {
 
         await userService.updateMyProfile(ID, { name: "Nuevo", role: "admin", status: false } as any)
 
-        expect(repo.updateById).toHaveBeenCalledWith(ID, { name: "Nuevo" })
+        expect(repo.updateById).toHaveBeenCalledWith(ID, { name: "Nuevo" }, { revokeSessions: false })
+    })
+
+    it("no cambia la contraseña si la contraseña actual es incorrecta", async () => {
+        repo.findPasswordHash.mockResolvedValue(await DataHasher.hashPassword("Actual123!"))
+
+        await expect(userService.updateMyProfile(ID, { password: "Nueva123!", currentPassword: "Otra123!" }))
+            .rejects.toMatchObject({ statusCode: 400 })
+        expect(repo.updateById).not.toHaveBeenCalled()
+    })
+
+    it("con la contraseña actual correcta cambia la contraseña e invalida las sesiones", async () => {
+        repo.findPasswordHash.mockResolvedValue(await DataHasher.hashPassword("Actual123!"))
+        repo.findById.mockResolvedValue({ _id: ID } as any)
+        repo.updateById.mockResolvedValue({ _id: ID } as any)
+
+        await userService.updateMyProfile(ID, { password: "Nueva123!", currentPassword: "Actual123!" })
+
+        expect(repo.updateById).toHaveBeenCalledWith(ID, { password: expect.stringMatching(/^\$2b\$/) }, { revokeSessions: true })
+    })
+})
+
+describe("userService.updateUser (último admin)", () => {
+    it("409 al desactivar al único admin activo", async () => {
+        repo.findById.mockResolvedValue({ _id: ID, role: "admin", status: true } as any)
+        repo.countOtherActiveAdmins.mockResolvedValue(0)
+
+        await expect(userService.updateUser(ID, { status: false })).rejects.toMatchObject({ statusCode: 409 })
+        expect(repo.updateById).not.toHaveBeenCalled()
+    })
+
+    it("permite desactivar a un admin si queda otro activo", async () => {
+        repo.findById.mockResolvedValue({ _id: ID, role: "admin", status: true } as any)
+        repo.countOtherActiveAdmins.mockResolvedValue(1)
+        repo.updateById.mockResolvedValue({ _id: ID, role: "admin", status: false } as any)
+
+        await userService.updateUser(ID, { status: false })
+        expect(repo.updateById).toHaveBeenCalled()
     })
 })
 

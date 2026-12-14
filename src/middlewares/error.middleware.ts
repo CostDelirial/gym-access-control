@@ -14,7 +14,16 @@ export const errorMiddleware = ( error: unknown, req: Request, res: Response, ne
     let message = "Error interno del servidor"
     let errors: { field: string; message: string }[] | undefined
 
-    if(error instanceof AppError) {
+    // Errores de express.json (body-parser): JSON malformado o cuerpo demasiado grande
+    const bodyError = typeof error === "object" && error !== null && "type" in error ? (error as { type: unknown }).type : undefined
+
+    if(bodyError === "entity.parse.failed") {
+        statusCode = 400
+        message = "El cuerpo de la petición no es un JSON válido"
+    } else if(bodyError === "entity.too.large") {
+        statusCode = 413
+        message = "El cuerpo de la petición es demasiado grande"
+    } else if(error instanceof AppError) {
         statusCode = error.statusCode
         message = error.message
     } else if (error instanceof ZodError){

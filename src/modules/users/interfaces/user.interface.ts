@@ -12,5 +12,7 @@ export interface IUser {
     password: string
     status: boolean
     role: UserRole
+    /** Sube con cada cambio de contraseña: invalida los tokens emitidos antes */
+    sessionVersion?: number
     createdAt: Date
 }

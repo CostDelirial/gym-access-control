@@ -8,6 +8,8 @@ export interface AuthenticatedUserPayload {
     jti: string
     /** Vencimiento del token, en segundos desde epoch */
     exp: number
+    /** Versión de sesión del usuario al emitir el token (claim "sv") */
+    sv: number
     /** Datos actuales de la base (los llena checkSession) */
     name?: string
     email?: string

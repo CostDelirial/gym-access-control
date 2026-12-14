@@ -10,6 +10,9 @@ import { requestContextMiddleware } from "./shared/context/request-context";
 
 const app = express();
 
+// IP real del cliente (rate limit y auditoría). Sin proxy no se confía en X-Forwarded-For
+app.set("trust proxy", env.TRUST_PROXY_HOPS);
+
 // Security headers
 app.use(helmet());
 

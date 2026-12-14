@@ -1,11 +1,15 @@
 import { z } from "zod"
 import { createMembershipSchema } from "../../membership/validators/membership.validator"
 
+// Solo URLs absolutas http(s): javascript:, data: o "//host" en un <img>/<a> del front serían XSS
+const photoUrlSchema = z.string().trim().max(500)
+    .url({ protocol: /^https?$/, message: "La foto debe ser una URL http o https" })
+
 
 export const createdPartnerSchema = z.object({
     name: z.string().trim().min(3,"El nombre debe tener al menos 3 caracteres ").max(80,"El nombre no puede superar 80 caracteres"),
     lastName: z.string().trim().min(3, "Los apellidos deben tener al menos 3 caracteres").max(100, "Los apellidos no deben superar los 100 caracteres"),
-    phone: z.string().trim().regex(/^\d{10}$/, "El telefono debe tener exactamente 10 digitos"),
+    phone: z.string().trim().regex(/^\d{10}$/, "El telefono debe tener exactamente 10 digitos").optional(),
     email: z.string().trim().email("Correo electrónico inválido").max(254).optional()
 }).strict()
 
@@ -19,7 +23,7 @@ export const updatePartnerSchema = z.object({
     lastName: z.string().trim().min(3, "Los apellidos deben tener al menos 3 caracteres").max(100, "Los apellidos no deben superar los 100 caracteres").optional(),
     phone: z.string().trim().regex(/^\d{10}$/, "El telefono debe tener exactamente 10 digitos").optional(),
     email: z.string().trim().email("Correo electrónico inválido").max(254).optional(),
-    photoUrl: z.string().trim().max(500).nullable().optional(), 
+    photoUrl: photoUrlSchema.nullable().optional(),
 
 }).strict().refine((data) => Object.keys(data).length > 0, {message: "Debes proporcionar al menos un campo para actualizar"})
 

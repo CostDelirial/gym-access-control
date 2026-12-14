@@ -17,10 +17,19 @@ export const loginRateLimiter = createRateLimiter({
     resetOnSuccess: true,
 })
 
+// Password spraying: muchos correos distintos desde la misma IP. Solo cuentan los fallos,
+// así una recepción con varios empleados detrás de la misma IP no se bloquea
+export const loginIpRateLimiter = createRateLimiter({
+    windowMs: WINDOW_MS,
+    max: env.LOGIN_IP_RATE_LIMIT_MAX,
+    message: "Demasiados intentos de inicio de sesión desde esta red, intenta más tarde",
+    countFailuresOnly: true,
+})
+
 // No hay registro público: el primer admin se crea al arrancar (ver bootstrap/initial-admin.ts)
 // y los demás usuarios los da de alta un admin o employee en POST /users
 
-router.post("/login", loginRateLimiter, (req, res, next) => authControler.login(req,res,next))
+router.post("/login", loginIpRateLimiter, loginRateLimiter, (req, res, next) => authControler.login(req,res,next))
 
 // Cierra la sesión del token enviado en Authorization
 router.post("/logout", authenticate, (req, res, next) => authControler.logout(req,res,next))

@@ -7,6 +7,9 @@ const userSchema = new Schema<IUser>({
     password: {type: String, required: true, select: false},
     status: {type: Boolean, default: true},
     role: {type: String, enum: USER_ROLES, default: "user"},
+    // Versión de sesión: va dentro del token (claim "sv"). Al cambiar la contraseña sube y
+    // todos los tokens anteriores dejan de servir. No se devuelve en las respuestas
+    sessionVersion: {type: Number, default: 0, select: false},
 
 },{
     timestamps: true,

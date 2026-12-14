@@ -199,8 +199,9 @@ describe("/users", () => {
 
     it("PATCH /users/me cambia la contraseña y la nueva sirve para entrar", async () => {
         const token = await loginAs("user")
-        await api().patch("/api/v1/users/me").set(bearer(token)).send({ password: "NuevaClave9" }).expect(200)
-        const login = await api().post("/api/v1/auth/login").send({ email: "user@gym.test", password: "NuevaClave9" })
+        // Exige la contraseña actual y la política fuerte (ver security.test.ts)
+        await api().patch("/api/v1/users/me").set(bearer(token)).send({ password: "NuevaClave9!", currentPassword: PASSWORD }).expect(200)
+        const login = await api().post("/api/v1/auth/login").send({ email: "user@gym.test", password: "NuevaClave9!" })
         expect(login.status).toBe(200)
         const old = await api().post("/api/v1/auth/login").send({ email: "user@gym.test", password: PASSWORD })
         expect(old.status).toBe(401)

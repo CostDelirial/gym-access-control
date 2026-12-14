@@ -8,6 +8,8 @@ interface RateLimitOptions {
     key?: (req: Request) => string
     /** Si la respuesta fue exitosa (< 400) se borran los intentos de esa clave */
     resetOnSuccess?: boolean
+    /** Solo cuentan las respuestas fallidas (>= 400): los aciertos no consumen intentos */
+    countFailuresOnly?: boolean
 }
 
 interface Hit {
@@ -53,9 +55,12 @@ export const createRateLimiter = (options: RateLimitOptions): RateLimiter => {
         }
 
         hit.count++
-        if (options.resetOnSuccess) {
+        const current = hit
+        if (options.resetOnSuccess || options.countFailuresOnly) {
             res.on("finish", () => {
-                if (res.statusCode < 400) hits.delete(key)
+                if (res.statusCode >= 400) return
+                if (options.resetOnSuccess) hits.delete(key)
+                else current.count = Math.max(0, current.count - 1)
             })
         }
         next()

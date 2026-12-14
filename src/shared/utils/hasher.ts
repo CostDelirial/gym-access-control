@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt'
+import { AppError } from '../errors/app-error'
 
 export class DataHasher {
   private static readonly SALT_ROUNDS = 10
@@ -6,10 +7,10 @@ export class DataHasher {
   static async hashPassword(plainPassword: string): Promise<string> {
    
     if (!plainPassword || plainPassword.trim().length === 0) {
-      throw new Error("La contraseña es requerida")
+      throw new AppError("La contraseña es requerida", 400)
     }
     if (Buffer.byteLength(plainPassword, 'utf8') > 72) {
-      throw new Error("La contraseña es demasiado larga (máx. 72 bytes)")
+      throw new AppError("La contraseña es demasiado larga (máx. 72 bytes)", 400)
     }
     return bcrypt.hash(plainPassword, DataHasher.SALT_ROUNDS)
   }

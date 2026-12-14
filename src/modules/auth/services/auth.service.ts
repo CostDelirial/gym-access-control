@@ -14,9 +14,9 @@ import { ANONYMOUS_ACTOR, auditService } from "../../audit/services/audit.servic
 // Hash bcrypt válido (cost 10) usado cuando el usuario no existe
 const DUMMY_HASH = "$2b$10$xNirMPq8t9Ep9TDl.8Hg5euj5oaoPmI0uUWhh1QiwbEkM6n4CBcp."
 
-const buildAuthResponse = ( user: AuthenticatedUser): AuthResponse => ({
+const buildAuthResponse = ( user: AuthenticatedUser, sessionVersion: number): AuthResponse => ({
     user,
-    accessToken: createAccessToken(user),
+    accessToken: createAccessToken({ ...user, sessionVersion }),
     tokenType: "Bearer",
     expiresIn: env.JWT_ACCESS_EXPIRES_IN,
 })
@@ -51,7 +51,7 @@ class AuthService {
         action: "auth.login", entity: "user", entityId: authenticatedUser.id,
         actor: { type: "user", ...authenticatedUser },
     })
-    return buildAuthResponse(authenticatedUser)
+    return buildAuthResponse(authenticatedUser, user.sessionVersion ?? 0)
     }
 
     /**
